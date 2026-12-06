@@ -51,6 +51,13 @@ h1{font-family:var(--font-display);font-weight:700;font-size:clamp(26px,5vw,40px
 #meter .tick{position:absolute;top:-3px;bottom:-3px;width:3px;background:var(--ink)}
 #stage{flex:1;min-height:0;position:relative;border:6px solid var(--ink);border-radius:22px;box-shadow:0 8px 0 var(--ink);overflow:hidden;background:#8CCB63}
 #lawn{display:block;width:100%;height:100%;touch-action:none}
+#stick{position:absolute;bottom:16px;width:clamp(130px,19vmin,190px);aspect-ratio:1;z-index:2;touch-action:none;display:none}
+body.stick-left #stick{display:block;left:16px}
+body.stick-right #stick{display:block;right:16px}
+#stickBase{width:100%;height:100%;border-radius:50%;background:rgba(255,252,240,.55);border:4px solid var(--ink);box-shadow:0 5px 0 rgba(42,58,32,.6);position:relative}
+#stickBase svg{position:absolute;inset:0;width:100%;height:100%}
+#stickKnob{position:absolute;left:29%;top:29%;width:42%;height:42%;border-radius:50%;background:#FFB13D;border:4px solid var(--ink);box-shadow:0 4px 0 var(--ink);transition:transform .12s}
+#stickKnob.held{transition:none}
 #overlay{position:absolute;inset:0;display:grid;place-items:center;z-index:5;background:rgba(42,58,32,.2)}
 #overlay[hidden]{display:none}
 #card{padding:20px 28px 24px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;max-width:min(96%,540px);max-height:98%;overflow:auto}
@@ -67,6 +74,10 @@ h1{font-family:var(--font-display);font-weight:700;font-size:clamp(26px,5vw,40px
 #levels button[disabled]{opacity:.4;cursor:default}
 #levels button.on{background:#FFE066}
 #opts{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
+.seg{display:flex;overflow:hidden;padding:0}
+.seg button{border:0;background:transparent;padding:0 12px;min-height:46px;font-family:var(--font-display);font-weight:600;font-size:16px}
+.seg button + button{border-left:3px solid var(--ink)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
 #toast{position:absolute;left:50%;top:22%;transform:translate(-50%,-50%) scale(0);z-index:3;pointer-events:none;padding:8px 22px;font-size:clamp(22px,4.5vw,34px);white-space:nowrap;background:var(--go)}
 #toast.show{animation:pop 1.2s both}
 @keyframes pop{0%{transform:translate(-50%,-50%) scale(0) rotate(-8deg)}18%{transform:translate(-50%,-50%) scale(1.1) rotate(3deg)}28%,78%{transform:translate(-50%,-50%) scale(1) rotate(-2deg);opacity:1}100%{transform:translate(-50%,-50%) scale(.9);opacity:0}}
@@ -89,15 +100,28 @@ h1{font-family:var(--font-display);font-weight:700;font-size:clamp(26px,5vw,40px
   <div id="meter" class="sticker" aria-label="How much you gobbled"><span id="meterText">0%</span><div class="track"><div class="fill" id="fill"></div><span class="tick" style="left:40%"></span><span class="tick" style="left:65%"></span><span class="tick" style="left:85%"></span></div></div>
   <main id="stage">
     <canvas id="lawn" aria-label="Lawn seen from above"></canvas>
+    <div id="stick" aria-label="Joystick: push to move the hole">
+      <div id="stickBase">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><g fill="#2A3A20" opacity=".35"><path d="M50 6l9 11H41z"/><path d="M50 94l9-11H41z"/><path d="M6 50l11-9v18z"/><path d="M94 50l-11-9v18z"/></g></svg>
+        <div id="stickKnob"></div>
+      </div>
+    </div>
     <div id="toast" class="sticker" aria-hidden="true"></div>
     <div id="overlay">
       <div id="card" class="sticker">
         <h2 id="cardTitle">Feed the Gobble Hole!</h2>
         <div id="cardStars"></div>
-        <p id="cardSub">Touch anywhere and slide your finger to move the hole. Gobble up things smaller than the hole and it grows bigger. Gobble as much as you can before time runs out!</p>
+        <p id="cardSub">Slide your finger anywhere, or use the joystick, to move the hole. Gobble up things smaller than the hole and it grows bigger. Gobble as much as you can before time runs out!</p>
         <button id="playBtn" class="sticker">Play</button>
         <div id="levels" role="group" aria-label="Pick a level"></div>
-        <div id="opts"><button id="soundBtn" class="sticker mini" aria-pressed="true">Sound on</button></div>
+        <div id="opts">
+          <div class="seg sticker" role="group" aria-label="Controls">
+            <button data-ctl="slide" aria-pressed="true">Slide anywhere</button>
+            <button data-ctl="left" aria-pressed="false">Joystick left</button>
+            <button data-ctl="right" aria-pressed="false">Joystick right</button>
+          </div>
+          <button id="soundBtn" class="sticker mini" aria-pressed="true">Sound on</button>
+        </div>
       </div>
     </div>
   </main>
@@ -126,7 +150,8 @@ var LEVELS=[
 function $(id){return document.getElementById(id);}
 var cv=$('lawn'),ctx=cv.getContext('2d'),stage=$('stage'),overlay=$('overlay'),toastEl=$('toast');
 var reduceMotion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-var S={sound:true,level:1,best:0,stars:[]};
+var S={sound:true,level:1,best:0,stars:[],ctl:'slide'};
+var stick={on:false,x:0,y:0};
 var hole,items,falling,floats,eaten=0,total=0,timeLeft=TIME,playing=false,clock=0,last=0,scale=1,viewW=800,viewH=800,camX=0,camY=0,drag=null,combo=0,comboT=0,state='menu',grew=0;
 
 function rnd(a,b){return a+Math.random()*(b-a);}
@@ -159,6 +184,7 @@ function update(dt){
   /* the finger works like a joystick from wherever it touched, so it never covers the hole */
   var tx=0,ty=0;
   if(drag){var ddx=drag.x-drag.sx,ddy=drag.y-drag.sy,d=Math.hypot(ddx,ddy);if(d>6){var k=Math.min(1,d/90);tx=ddx/d*k;ty=ddy/d*k;}}
+  if(stick.on){var sd=Math.hypot(stick.x,stick.y);if(sd>.12){var sk=Math.min(1,(sd-.12)/.7);tx=stick.x/sd*sk;ty=stick.y/sd*sk;}}
   if(keys.ArrowLeft)tx=-1;if(keys.ArrowRight)tx=1;if(keys.ArrowUp)ty=-1;if(keys.ArrowDown)ty=1;
   var sp=(260+hole.r*1.2)*KG.boost();
   hole.vx+=(tx*sp-hole.vx)*Math.min(1,dt*8);hole.vy+=(ty*sp-hole.vy)*Math.min(1,dt*8);
@@ -271,14 +297,33 @@ function resize(){
   cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);clampCam();
 }
 function centerCam(){camX=hole.x-viewW/2;camY=hole.y-viewH/2;clampCam();}
-function clampCam(){camX=Math.max(-40,Math.min(WORLD-viewW+40,camX));camY=Math.max(-40,Math.min(WORLD-viewH+40,camY));if(viewW>WORLD)camX=(WORLD-viewW)/2;if(viewH>WORLD)camY=(WORLD-viewH)/2;}
+function clampCam(){
+  /* with a joystick, let the view scroll past the lawn edge on that side so the hole never hides under it */
+  var pad=S.ctl==='slide'?40:220,padL=S.ctl==='left'?pad:40,padR=S.ctl==='right'?pad:40,padB=S.ctl==='slide'?40:pad;
+  camX=Math.max(-padL,Math.min(WORLD-viewW+padR,camX));camY=Math.max(-40,Math.min(WORLD-viewH+padB,camY));if(viewW>WORLD)camX=(WORLD-viewW)/2;if(viewH>WORLD)camY=(WORLD-viewH)/2;}
 
 /* ---------- controls ---------- */
 var keys={};
 function pt(e){var r=cv.getBoundingClientRect();return {x:(e.clientX-r.left)/scale,y:(e.clientY-r.top)/scale};}
-cv.addEventListener('pointerdown',function(e){if(!playing)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId);}catch(err){}var p=pt(e);drag={id:e.pointerId,sx:p.x,sy:p.y,x:p.x,y:p.y};});
+cv.addEventListener('pointerdown',function(e){if(!playing||S.ctl!=='slide')return;e.preventDefault();try{cv.setPointerCapture(e.pointerId);}catch(err){}var p=pt(e);drag={id:e.pointerId,sx:p.x,sy:p.y,x:p.x,y:p.y};});
 cv.addEventListener('pointermove',function(e){if(drag&&e.pointerId===drag.id){var p=pt(e);drag.x=p.x;drag.y=p.y;}});
 ['pointerup','pointercancel'].forEach(function(ev){cv.addEventListener(ev,function(e){if(drag&&e.pointerId===drag.id)drag=null;});});
+/* joystick in a bottom corner */
+var stickEl=$('stick'),base=$('stickBase'),knob=$('stickKnob'),stickId=null;
+function stickMove(e){
+  var r=base.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,max=r.width*.32;
+  var ddx=e.clientX-cx,ddy=e.clientY-cy,d=Math.hypot(ddx,ddy);if(d>max){ddx*=max/d;ddy*=max/d;}
+  knob.style.transform='translate('+ddx+'px,'+ddy+'px)';stick.x=ddx/max;stick.y=ddy/max;
+}
+function stickOff(){stickId=null;stick.on=false;stick.x=0;stick.y=0;knob.classList.remove('held');knob.style.transform='';}
+stickEl.addEventListener('pointerdown',function(e){if(!playing)return;e.preventDefault();e.stopPropagation();try{stickEl.setPointerCapture(e.pointerId);}catch(err){}stickId=e.pointerId;stick.on=true;knob.classList.add('held');stickMove(e);});
+stickEl.addEventListener('pointermove',function(e){if(e.pointerId===stickId)stickMove(e);});
+['pointerup','pointercancel','lostpointercapture'].forEach(function(ev){stickEl.addEventListener(ev,function(e){if(e.pointerId===stickId)stickOff();});});
+function syncCtl(){
+  document.querySelectorAll('[data-ctl]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.ctl===S.ctl));});
+  document.body.classList.toggle('stick-left',S.ctl==='left');document.body.classList.toggle('stick-right',S.ctl==='right');
+}
+document.querySelectorAll('[data-ctl]').forEach(function(b){b.addEventListener('click',function(){S.ctl=b.dataset.ctl;syncCtl();save();});});
 document.addEventListener('keydown',function(e){if(e.key.indexOf('Arrow')===0){keys[e.key]=true;e.preventDefault();}});
 document.addEventListener('keyup',function(e){keys[e.key]=false;});
 document.addEventListener('gesturestart',function(e){e.preventDefault();});
@@ -299,7 +344,7 @@ function showLevels(){
     $('cardTitle').textContent='Level '+b.dataset.n+': '+LEVELS[+b.dataset.n-1].name;$('cardStars').innerHTML='';$('cardSub').textContent='Gobble 40% to pass, 85% for three stars.';$('playBtn').textContent='Play';showLevels();
   });});
 }
-function save(){try{localStorage.setItem('gobbleHole',JSON.stringify({sound:S.sound,best:S.best,stars:S.stars}));}catch(e){}}
+function save(){try{localStorage.setItem('gobbleHole',JSON.stringify({sound:S.sound,best:S.best,stars:S.stars,ctl:S.ctl}));}catch(e){}}
 var ac=null;
 function initAudio(){try{if(!ac){var AC=window.AudioContext||window.webkitAudioContext;if(AC)ac=new AC();}if(ac&&ac.state==='suspended')ac.resume();}catch(e){ac=null;}}
 function tone(f,d,type,v,when,f2){
@@ -320,7 +365,7 @@ function play(){
   state='play';playing=true;overlay.hidden=true;last=performance.now();
 }
 function pause(){
-  if(!playing)return;playing=false;drag=null;
+  if(!playing)return;playing=false;drag=null;stickOff();
   $('cardTitle').textContent='Taking a break';$('cardStars').innerHTML='';$('cardSub').textContent='';$('playBtn').textContent='Keep going';$('playBtn').dataset.go='';showLevels();overlay.hidden=false;
 }
 $('playBtn').addEventListener('click',play);
@@ -333,7 +378,8 @@ function frame(t){
   if(dt>0){if(playing)update(dt);else clock+=dt;}
   draw();requestAnimationFrame(frame);
 }
-try{var sv=JSON.parse(localStorage.getItem('gobbleHole')||'{}');if(typeof sv.sound==='boolean')S.sound=sv.sound;if(typeof sv.best==='number')S.best=Math.min(LEVELS.length,sv.best);if(Array.isArray(sv.stars))S.stars=sv.stars;}catch(e){}
+try{var sv=JSON.parse(localStorage.getItem('gobbleHole')||'{}');if(typeof sv.sound==='boolean')S.sound=sv.sound;if(typeof sv.best==='number')S.best=Math.min(LEVELS.length,sv.best);if(Array.isArray(sv.stars))S.stars=sv.stars;if(['slide','left','right'].indexOf(sv.ctl)>=0)S.ctl=sv.ctl;}catch(e){}
+syncCtl();
 $('soundBtn').textContent=S.sound?'Sound on':'Sound off';
 resize();newLevel(Math.min(LEVELS.length,S.best+1));showLevels();
 if(window.ResizeObserver)new ResizeObserver(resize).observe(stage);
