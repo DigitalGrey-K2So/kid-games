@@ -1,5 +1,5 @@
 /* Offline support. Change VERSION whenever you upload new copies of the games so the iPad picks them up. */
-var VERSION = 'kid-games-v20';
+var VERSION = 'kid-games-v21';
 var FILES = [
   './',
   'index.html',
@@ -22,6 +22,8 @@ var FILES = [
   'word-garden.html',
   'sky-rescue.html',
   'fairy-slice.html',
+  'gobble-hole.html',
+  'solitaire.html',
   'westward.html',
   'gridville.html',
   'manifest.webmanifest',

@@ -55,6 +55,7 @@ h1{font-family:var(--font-display);font-weight:700;font-size:clamp(34px,7vw,64px
 #g7{background:#A8E6B8}
 #g8{background:#7FD3F5}
 #g9{background:#B8E68A}
+#g20{background:#2E8049;color:#FFFDF6}
 #g10{background:#FFD38A}
 #g11{background:#2E5E2E;color:#CFFFCF}
 #g12{background:#C3C3C3}
@@ -69,7 +70,7 @@ h1{font-family:var(--font-display);font-weight:700;font-size:clamp(34px,7vw,64px
 #back svg{width:26px;height:26px}
 #note{text-align:center;margin:0;font-size:17px}
 #grid{grid-template-columns:repeat(2,minmax(0,300px));justify-content:center;grid-auto-rows:minmax(0,300px)}
-@media (orientation:landscape) and (min-width:700px){#grid{grid-template-columns:repeat(3,minmax(0,300px))}}
+@media (orientation:landscape) and (min-width:700px){#grid{grid-template-columns:repeat(4,minmax(0,260px))}}
 #ptime{align-self:center;font-family:var(--font-display);font-weight:600;font-size:18px;color:var(--ink);background:#FFFDF5;border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);padding:8px 18px;text-decoration:none}
 #ptime:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
 </style>
@@ -130,6 +131,20 @@ h1{font-family:var(--font-display);font-weight:700;font-size:clamp(34px,7vw,64px
       Gridville
     </a>
 
+    <a id="g20" class="game" href="solitaire.html">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <rect x="0" y="0" width="120" height="120" rx="10" fill="#1F6B3A"/>
+        <g stroke="#1B1B1B" stroke-width="2">
+          <rect x="18" y="26" width="44" height="62" rx="5" fill="#2B4FA3" transform="rotate(-12 40 57)"/>
+          <rect x="40" y="22" width="44" height="62" rx="5" fill="#FFFDF6"/>
+          <rect x="60" y="30" width="44" height="62" rx="5" fill="#FFFDF6" transform="rotate(10 82 61)"/>
+        </g>
+        <text x="46" y="38" font-family="Georgia,serif" font-weight="700" font-size="13" fill="#1B1B1B">A</text>
+        <text x="62" y="62" font-family="serif" font-size="26" text-anchor="middle" fill="#1B1B1B">&#9824;</text>
+        <text x="84" y="70" font-family="serif" font-size="24" text-anchor="middle" fill="#C8102E" transform="rotate(10 84 70)">&#9829;</text>
+      </svg>
+      Solitaire
+    </a>
   </nav>
 </div>
 <script>
