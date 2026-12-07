@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aurebesh Daily</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Aurebesh">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b1020">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+/* Aurebesh AF fonts by AurekFonts, CC-0 public domain. Canon = one glyph per letter. Legends = combo glyphs (CH, SH, TH...). */
+@font-face{font-family:'AurC';src:url('fonts/AurebeshAF-Canon.otf') format('opentype');font-display:block}
+@font-face{font-family:'AurL';src:url('fonts/AurebeshAF-Legends.otf') format('opentype');font-display:block}
+:root{
+  --bg:#0b1020;--panel:#141b33;--panel2:#1c2545;--line:#2a3560;
+  --ink:#e8ecff;--dim:#93a0cf;--amber:#ffb547;--amber2:#ff9a1f;
+  --good:#3ddc97;--bad:#ff5d73;--blue:#5aa9ff;
+  --ui:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--ui);font-size:17px;line-height:1.4;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  -webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.wrap{max-width:520px;margin:0 auto;padding:16px 16px 40px;min-height:100%;display:flex;flex-direction:column}
+.hidden{display:none!important}
+.can{font-family:'AurC'}
+.leg{font-family:'AurL';font-feature-settings:"liga" 1;font-variant-ligatures:common-ligatures}
+
+/* header */
+.top{display:flex;align-items:center;justify-content:space-between;margin:6px 0 18px}
+.brand{font-weight:800;letter-spacing:.04em;font-size:20px}
+.brand small{display:block;font-weight:500;color:var(--dim);font-size:13px;letter-spacing:0}
+.streak{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-weight:700;font-size:15px;white-space:nowrap}
+.streak b{color:var(--amber)}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px}
+.big-btn{display:block;width:100%;padding:18px;border-radius:16px;background:linear-gradient(180deg,var(--amber),var(--amber2));color:#1a1200;font-weight:800;font-size:19px;box-shadow:0 4px 0 #b86a00}
+.big-btn:active{transform:translateY(2px);box-shadow:0 2px 0 #b86a00}
+.big-btn.alt{background:var(--panel2);color:var(--ink);box-shadow:0 4px 0 #0a0f22;border:1px solid var(--line)}
+.row{display:flex;gap:10px}
+.row>*{flex:1}
+.sub{color:var(--dim);font-size:14px}
+h2{font-size:15px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin:18px 4px 8px}
+
+.today{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.today .glyph{font-size:44px;color:var(--amber);width:64px;text-align:center}
+.today .t1{font-weight:800;font-size:18px}
+
+.lvl{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;background:var(--panel2);margin-bottom:8px;width:100%;text-align:left;border:1px solid transparent}
+.lvl.cur{border-color:var(--amber)}
+.lvl.locked{opacity:.55}
+.lvl .num{font-weight:800;font-size:22px;width:38px;color:var(--amber)}
+.lvl .info{flex:1}
+.lvl .name{font-weight:700}
+.bar{height:6px;background:#0b1020;border-radius:6px;margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--good);border-radius:6px}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--panel2);border-radius:12px;padding:6px 10px;display:flex;align-items:center;gap:8px;font-weight:700}
+.chip .g{font-size:24px;color:var(--amber)}
+
+/* session */
+.sess-top{display:flex;align-items:center;gap:12px;margin:6px 0 20px}
+.x{font-size:26px;color:var(--dim);width:36px;height:36px}
+.prog{flex:1;height:12px;background:var(--panel2);border-radius:8px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--good);transition:width .3s}
+.prompt{color:var(--dim);text-align:center;font-weight:600;margin-bottom:10px}
+.stage{flex:1;display:flex;flex-direction:column}
+.show{min-height:150px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;text-align:center;
+  background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px 12px;margin-bottom:18px;color:var(--ink)}
+.show.glyph{font-size:110px;line-height:1.1}
+.show.word{font-size:46px;line-height:1.5}
+.show.phrase{font-size:34px;line-height:1.6}
+.show.roman{font-size:72px;font-weight:800;font-family:var(--ui)}
+.tok{display:inline-flex;flex-direction:column;align-items:center;margin:0 1px;position:relative}
+.tok .pk{font-family:var(--ui);font-size:14px;font-weight:700;color:var(--amber);line-height:1;min-height:14px}
+.tok.peekable{cursor:pointer}
+.sp{display:inline-block;width:.45em}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.opt{background:var(--panel2);border:2px solid var(--line);border-radius:16px;padding:16px 8px;font-size:30px;font-weight:800;min-height:84px;box-shadow:0 3px 0 #0a0f22}
+.opt.g{font-size:52px;font-weight:400}
+.opt.w{font-size:22px}
+.opt:active{transform:translateY(2px)}
+.opt.right{border-color:var(--good);background:#123b2c}
+.opt.wrong{border-color:var(--bad);background:#3d1520}
+.opt:disabled{cursor:default}
+input.type{width:100%;font:inherit;font-size:24px;font-weight:700;text-transform:uppercase;padding:16px;border-radius:14px;border:2px solid var(--line);background:var(--panel2);color:var(--ink);letter-spacing:.06em;margin-bottom:12px;-webkit-user-select:text;user-select:text}
+input.type:focus{outline:none;border-color:var(--blue)}
+.tip{color:var(--dim);font-size:14px;text-align:center;margin:-6px 0 12px}
+
+.fb{position:fixed;left:0;right:0;bottom:0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));transform:translateY(110%);transition:transform .25s ease;z-index:5}
+.fb:not(.on){visibility:hidden;transition:transform .25s ease,visibility 0s .25s}
+.fb.on{transform:none}
+.fb .in{max-width:520px;margin:0 auto}
+.fb.good{background:#0f3a29}
+.fb.bad{background:#3a1220}
+.fb .h{font-weight:800;font-size:20px;margin-bottom:4px}
+.fb.good .h{color:var(--good)}
+.fb.bad .h{color:var(--bad)}
+.fb .ans{font-size:17px;margin-bottom:6px}
+.fb .ans .g{font-size:30px;color:var(--amber);vertical-align:middle}
+.fb .hint{color:#d7dcf5;font-size:15px;margin-bottom:12px}
+
+.intro .tag{display:inline-block;background:var(--amber);color:#1a1200;font-weight:800;font-size:12px;border-radius:6px;padding:3px 8px;letter-spacing:.06em;margin-bottom:10px}
+.intro .nm{font-size:28px;font-weight:800;text-align:center}
+.intro .nm span{color:var(--dim);font-weight:600;font-size:20px}
+.intro .hint{text-align:center;color:#d7dcf5;margin:8px 4px 20px}
+
+.done{text-align:center;padding-top:30px}
+.done .glyph{font-size:90px;color:var(--amber)}
+.done h1{margin:6px 0}
+.stats3{display:flex;gap:10px;margin:20px 0}
+.stats3 div{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 4px}
+.stats3 b{display:block;font-size:26px;color:var(--amber)}
+
+/* chart */
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.cell{background:var(--panel2);border-radius:12px;padding:8px 4px;text-align:center;border:1px solid transparent}
+.cell .g{font-size:40px;line-height:1.2;color:var(--ink)}
+.cell .r{font-weight:800;color:var(--amber)}
+.cell .n{font-size:12px;color:var(--dim)}
+.cell.new{opacity:.45}
+
+.set{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)}
+.set:last-child{border:0}
+.seg{display:flex;background:var(--panel2);border-radius:10px;padding:3px}
+.seg button{padding:6px 12px;border-radius:8px;font-weight:700;color:var(--dim)}
+.seg button.on{background:var(--amber);color:#1a1200}
+textarea{width:100%;min-height:90px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:10px;font:13px monospace;padding:8px;-webkit-user-select:text;user-select:text}
+.link{color:var(--blue);font-weight:700;padding:8px 0}
+.toast{position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translateX(-50%) translateY(-150%);background:var(--amber);color:#1a1200;font-weight:800;padding:10px 16px;border-radius:12px;transition:transform .3s;z-index:9;max-width:90%;text-align:center}
+.toast.on{transform:translateX(-50%) translateY(0)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px;z-index:8}
+.modal .card{max-width:420px;width:100%}
+.shake{animation:shake .35s}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+</style>
+</head>
+<body>
+<div class="toast" id="toast"></div>
+
+<!-- HOME -->
+<div class="wrap" id="home">
+  <div class="top">
+    <div class="brand">AUREBESH DAILY<small>Learn to read Galactic Basic</small></div>
+    <div class="streak" id="streak"></div>
+  </div>
+
+  <div class="card hidden" id="installTip">
+    <b>Put this on your home screen</b>
+    <div class="sub" style="margin:6px 0 10px">iPhone (Safari): tap Share, then <b>Add to Home Screen</b>.<br>Android (Chrome): tap the ⋮ menu, then <b>Add to Home screen</b> or <b>Install app</b>.</div>
+    <button class="link" onclick="dismissInstall()">Got it, hide this</button>
+  </div>
+
+  <div class="card">
+    <div class="today">
+      <div class="glyph can" id="todayGlyph">A</div>
+      <div><div class="t1" id="todayT1"></div><div class="sub" id="todayT2"></div></div>
+    </div>
+    <button class="big-btn" id="startBtn" onclick="startDaily()">Start</button>
+    <div class="row" style="margin-top:10px">
+      <button class="big-btn alt" style="font-size:16px;padding:14px" onclick="startLookalike()">Lookalikes</button>
+      <button class="big-btn alt" style="font-size:16px;padding:14px" onclick="showChart()">Alphabet chart</button>
+    </div>
+  </div>
+
+  <h2>Levels</h2>
+  <div id="levels"></div>
+
+  <div id="weakWrap" class="hidden">
+    <h2>Needs work</h2>
+    <div class="card"><div class="chips" id="weak"></div></div>
+  </div>
+
+  <h2>Settings</h2>
+  <div class="card">
+    <div class="set"><div>Cards per day</div><div class="seg" id="segGoal"></div></div>
+    <div class="set"><div>Combo letters in words<div class="sub">Show CH, SH, TH and the others as one glyph</div></div><div class="seg" id="segLeg"></div></div>
+    <div class="set"><button class="link" onclick="showBackup()">Back up or move progress</button></div>
+    <div class="set"><button class="link" style="color:var(--bad)" onclick="askReset()">Reset all progress</button></div>
+  </div>
+  <div class="sub" style="text-align:center;margin-top:8px">Font: Aurebesh AF by AurekFonts (public domain).</div>
+</div>
+
+<!-- SESSION -->
+<div class="wrap hidden" id="session">
+  <div class="sess-top">
+    <button class="x" onclick="quitSession()" aria-label="Quit">✕</button>
+    <div class="prog"><i id="progBar"></i></div>
+  </div>
+  <div class="stage" id="stage"></div>
+</div>
+<div class="fb" id="fb"><div class="in" id="fbIn"></div></div>
+
+<!-- DONE -->
+<div class="wrap hidden" id="done"></div>
+
+<!-- CHART -->
+<div class="wrap hidden" id="chart">
+  <div class="sess-top"><button class="x" onclick="go('home')" aria-label="Back">←</button><div class="brand">Alphabet chart</div></div>
+  <div class="sub" style="margin-bottom:12px">Faded ones you haven't learned yet. Tap any glyph for its memory hint.</div>
+  <div id="chartBody"></div>
+</div>
+
+<script>
+/* ================= DATA ================= */
+const LETTERS=[
+ ['A','Aurek','Like a K with its arms stretched out to the right.'],
+ ['B','Besh','A bar inside a six-sided frame. B for Bar.'],
+ ['C','Cresh','Three short bars stepping down like stairs. C for Climb.'],
+ ['D','Dorn','A 7 with an extra dash. D for Dash. (R is the same 7 with no dash.)'],
+ ['E','Esk','Looks like a V and a tall l squeezed together.'],
+ ['F','Forn','A box with a flag curling off the top right. F for Flag.'],
+ ['G','Grek','An upright stroke and a slash leaning off it, like a Gate swinging open.'],
+ ['H','Herf','Three Horizontal bars stacked up.'],
+ ['I','Isk','One stroke with a tiny flag on top. (The number 1 has a flat foot.)'],
+ ['J','Jenth','A ramp swooping up to the right, like a Jet taking off.'],
+ ['K','Krill','A square bracket opening to the left, like a Kinked staple.'],
+ ['L','Leth','A check mark Leaning left.'],
+ ['M','Mern','A slash with a cap on top and a foot on the bottom.'],
+ ['N','Nern','A curve ( standing next to a tent ^.'],
+ ['O','Osk','A hollow bowl turned upside down. (X is solid, W is a closed box.)'],
+ ['P','Peth','A round Pot belly bulging out on the left. (U is square.)'],
+ ['Q','Qek','A square with its right side missing and a hook on top.'],
+ ['R','Resh','A plain 7 shape. (D is the 7 with an extra dash.)'],
+ ['S','Senth','Two strokes meeting in a point, like a Sword tip.'],
+ ['T','Trill','A V shape dropping onto a flat bar.'],
+ ['U','Usk','A square cup with a little step inside. (P is round.)'],
+ ['V','Vev','Looks like a Y. In Aurebesh, V and Y swap looks.'],
+ ['W','Wesk','A closed rectangle, like a Window.'],
+ ['X','Xesh','A solid triangle, like a warning sign.'],
+ ['Y','Yirt','Looks like a V. In Aurebesh, Y and V swap looks.'],
+ ['Z','Zerek','A low box with a shelf sticking out on top.']
+];
+const DIGRAPHS=[
+ ['CH','Cherek','A wide wedge sliding off to the right.'],
+ ['AE','Enth','A boxy 3 with its back closed.'],
+ ['EO','Onith','A flat table sitting on a small hill.'],
+ ['KH','Krenth','A slanted h with a pointed foot.'],
+ ['NG','Nen','A wide N leaning over, like a slanted pi sign.'],
+ ['OO','Orenth','A box split into two brackets facing each other.'],
+ ['SH','Shen','A 7 with two dots behind it, like engines firing.'],
+ ['TH','Thesh','A box with an E tucked inside.']
+];
+const NUMS=[
+ ['0','Zero','A square with a dot in the middle.'],['1','One','Like a 1 with a flat foot. (I has a flag, no foot.)'],
+ ['2','Two','A blocky 2.'],['3','Three','A blocky 3.'],['4','Four','A blocky 4, open at the bottom.'],
+ ['5','Five','A blocky S shape.'],['6','Six','A blocky 6 with a closed loop at the bottom.'],
+ ['7','Seven','A 7 bent like a hook.'],['8','Eight','A boxy 8.'],['9','Nine','A wide box with a bar through it.'],
+ ['.','Period','Two short bars side by side.'],['!','Exclamation','Two slanted strokes, like lightning.'],
+ ['?','Question','A curved hook bending right.'],['-','Hyphen','A short dash floating up high.']
+];
+const WORDS=['JEDI','SITH','DROID','FORCE','EWOK','HUTT','JAWA','TIE','STAR','MOON','SHIP','BLAST','SABER','HOTH','ENDOR','NABOO','KYBER','CLONE','REBEL','EMPIRE','YODA','LUKE','LEIA','HAN','REY','FINN','POE','VADER','WAMPA','BANTHA','HANGAR','CARGO','POWER','LASER','TOWER','BRIDGE','CREW','PILOT','SCOUT','GUARD','ZONE','DOCK','BAY','DOOR','EXIT','OPEN','STOP','FUEL','CODE','MAP','FOOD','HELP','WARN','LIFT','CAFE','PORT','QUIET','SHOP','CHART','SHIELD','THE','THIS','THRUST','SPICE','MILK'];
+const PHRASES=['DOCKING BAY 94','MOS EISLEY','CREW ONLY','KEEP CLEAR','NO DROIDS','FUEL DEPOT 7','HANGAR 3 OPEN','DROID REPAIR SHOP','CARGO LIFT','AUTHORIZED CREW ONLY','MAY THE FORCE BE WITH YOU','DO OR DO NOT','THIS IS THE WAY','HELLO THERE','IT IS A TRAP!','RED FIVE','STAY ON TARGET','BLUE MILK','SHIELD GENERATOR','LEVEL 2 EXIT','SPICE MINES OF KESSEL','WATCH YOUR STEP','DOOR 1138','TRASH COMPACTOR','POWER CONVERTERS','CANTINA OPEN LATE','NO BLASTERS PAST THIS POINT','WHERE ARE THE DROIDS?','SHIP 42 READY','LANDING ZONE - KEEP OUT'];
+const LOOKALIKE=[['O','X','W'],['P','U'],['V','Y'],['D','R'],['I','1'],['H','B'],['Q','9'],['Z','8'],['2','3'],['E','M'],['K','L'],['S','J']];
+const LEVELS=[
+ {n:'00',name:'Letters',desc:'The 26 base letters'},
+ {n:'01',name:'Combos and numbers',desc:'CH, SH, TH and friends, 0 to 9, punctuation'},
+ {n:'02',name:'Short words',desc:'Ship signs and names'},
+ {n:'03',name:'Phrases',desc:'Read whole lines'}
+];
+const DIG=DIGRAPHS.map(d=>d[0]);
+const ITEMS=[];
+LETTERS.forEach(([r,n,h])=>ITEMS.push({id:'L:'+r,lvl:0,kind:'glyph',r,name:n,hint:h,font:'can'}));
+DIGRAPHS.forEach(([r,n,h])=>ITEMS.push({id:'D:'+r,lvl:1,kind:'glyph',r,name:n,hint:h,font:'leg'}));
+NUMS.forEach(([r,n,h])=>ITEMS.push({id:'N:'+r,lvl:1,kind:'glyph',r,name:n,hint:h,font:'can'}));
+WORDS.forEach(w=>ITEMS.push({id:'W:'+w,lvl:2,kind:'word',r:w}));
+PHRASES.forEach(p=>ITEMS.push({id:'P:'+p,lvl:3,kind:'phrase',r:p}));
+const BYID={};ITEMS.forEach(i=>BYID[i.id]=i);
+const GLYPH_BY_R={};ITEMS.filter(i=>i.kind==='glyph').forEach(i=>GLYPH_BY_R[i.r]=i);
+const INT=[0,1,2,4,7,14,30];
+
+/* ================= STATE ================= */
+const KEY='aurebesh-daily-v1';
+let S=load();
+function blank(){return {v:1,items:{},unlocked:0,streak:0,lastDay:null,freezeDay:null,goal:15,legends:false,installHidden:false,day:{d:null,n:0,met:false}};}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v===1)return Object.assign(blank(),s);}catch(e){}return blank();}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+
+/* ================= DATES ================= */
+function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function today(){return ymd(new Date());}
+function addDays(s,n){const [y,m,d]=s.split('-').map(Number);return ymd(new Date(y,m-1,d+n));}
+function daysBetween(a,b){const p=s=>{const [y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d);};return Math.round((p(b)-p(a))/864e5);}
+
+/* ================= HELPERS ================= */
+const $=id=>document.getElementById(id);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function st(id){return S.items[id];}
+function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2600);}
+function buzz(){try{navigator.vibrate&&navigator.vibrate(60);}catch(e){}}
+
+/* Split roman text into Aurebesh tokens. Combos only when the Legends setting is on. */
+function tokens(text,legends){
+  const out=[];const t=text.toUpperCase();
+  for(let i=0;i<t.length;){
+    if(legends){const two=t.substr(i,2);if(DIG.includes(two)){out.push(two);i+=2;continue;}}
+    out.push(t[i]);i++;
+  }
+  return out;
+}
+/* Aurebesh text as HTML. peek: tap a glyph to see its letter. show: letters already shown. */
+function aurHTML(text,opts={}){
+  const leg=opts.font==='leg'||(opts.font!=='can'&&S.legends);
+  return tokens(text,leg).map((tk,i)=>{
+    if(tk===' ')return '<span class="sp"></span>';
+    const cls=tk.length===2?'leg':'can';
+    return `<span class="tok${opts.peek?' peekable':''}" data-i="${i}" data-r="${esc(tk)}"><span class="${cls}">${esc(tk)}</span>${opts.peek||opts.show?`<span class="pk">${opts.show?esc(tk):''}</span>`:''}</span>`;
+  }).join('');
+}
+function glyphSpan(item){return `<span class="${item.font}">${esc(item.r)}</span>`;}
+
+/* ================= LEVELS / STREAK ================= */
+function levelInfo(l){
+  const its=ITEMS.filter(i=>i.lvl===l);
+  const seen=its.filter(i=>st(i.id)).length;
+  const strong=its.filter(i=>(st(i.id)||{}).b>=2).length;
+  return {total:its.length,seen,strong,pct:strong/its.length};
+}
+function checkUnlock(){
+  while(S.unlocked<3&&levelInfo(S.unlocked).pct>=0.85){
+    S.unlocked++;toast('Level '+LEVELS[S.unlocked].n+' unlocked: '+LEVELS[S.unlocked].name);
+  }
+}
+function liveStreak(){
+  if(!S.lastDay)return 0;
+  const gap=daysBetween(S.lastDay,today());
+  if(gap<=1)return S.streak;
+  if(gap===2&&(!S.freezeDay||daysBetween(S.freezeDay,today())>=7))return S.streak;
+  return 0;
+}
+function bumpStreak(){
+  const t=today();if(S.lastDay===t)return '';
+  let note='';
+  if(!S.lastDay)S.streak=1;
+  else{
+    const gap=daysBetween(S.lastDay,t);
+    if(gap===1)S.streak++;
+    else if(gap===2&&(!S.freezeDay||daysBetween(S.freezeDay,t)>=7)){S.streak++;S.freezeDay=t;note='You missed a day, so this week\'s free skip kept your streak going.';}
+    else S.streak=1;
+  }
+  S.lastDay=t;return note;
+}
+function dayRec(){if(S.day.d!==today())S.day={d:today(),n:0,met:false};return S.day;}
+
+/* ================= SESSION BUILD ================= */
+let Q=null; // {mode,queue,pos,total,answered,right,requeued:Set,startedMet}
+function pool(){return ITEMS.filter(i=>i.lvl<=S.unlocked);}
+function isDue(i){const s=st(i.id);return s&&s.due<=today();}
+function buildDaily(n){
+  const p=pool();
+  const due=shuffle(p.filter(isDue)).sort((a,b)=>st(a.id).b-st(b.id).b).slice(0,n);
+  const room=n-due.length;
+  const fresh=p.filter(i=>!st(i.id)).slice(0,Math.min(5,Math.max(room>=3?2:0,room)));
+  let quiz=due.slice();
+  fresh.forEach(i=>quiz.push(i));
+  if(quiz.length<n){
+    const extra=shuffle(p.filter(i=>st(i.id)&&!quiz.includes(i))).sort((a,b)=>st(a.id).b-st(b.id).b);
+    quiz=quiz.concat(extra.slice(0,n-quiz.length));
+  }
+  if(quiz.length<n&&fresh.length){let k=0;while(quiz.length<n){quiz.push(fresh[k%fresh.length]);k++;}}
+  return assemble(quiz,fresh);
+}
+function assemble(quiz,fresh){
+  // shuffle quiz cards, then put each new item's intro before its first quiz card
+  let cards=shuffle(quiz.map(i=>({item:i,intro:false})));
+  // make sure new items' first quiz is not at the very start
+  fresh.forEach((it,k)=>{
+    const first=cards.findIndex(c=>c.item===it);
+    const at=Math.min(cards.length,k*3);
+    if(first>-1){const [c]=cards.splice(first,1);cards.splice(Math.min(cards.length,at+1),0,c);}
+    const qi=cards.findIndex(c=>c.item===it);
+    cards.splice(qi<0?at:qi,0,{item:it,intro:true});
+  });
+  return cards;
+}
+function startDaily(){
+  dayRec();
+  const n=S.day.met?10:Math.max(5,S.goal-S.day.n);
+  const cards=buildDaily(n);
+  begin(cards,S.day.met?'extra':'daily');
+}
+function startLookalike(){
+  const seenG=pool().filter(i=>i.kind==='glyph'&&st(i.id));
+  const inGroups=seenG.filter(i=>LOOKALIKE.some(g=>g.includes(i.r)&&g.filter(r=>GLYPH_BY_R[r]&&st(GLYPH_BY_R[r].id)).length>1));
+  if(inGroups.length<2){toast('Learn a few more letters first. This unlocks once you know two lookalikes.');return;}
+  let list=[];while(list.length<12)list=list.concat(shuffle(inGroups));
+  begin(list.slice(0,12).map(i=>({item:i,intro:false,look:true})),'look');
+}
+function begin(cards,mode){
+  if(!cards.length){toast('Nothing to practice yet.');return;}
+  Q={mode,queue:cards,pos:0,total:cards.filter(c=>!c.intro).length,answered:0,right:0,requeued:new Set(),wrongIds:new Set()};
+  go('session');next();
+}
+
+/* ================= CARD RENDER ================= */
+let CUR=null;
+function next(){
+  hideFb();
+  if(Q.pos>=Q.queue.length){finish();return;}
+  const c=Q.queue[Q.pos];CUR={card:c,peeked:false,locked:false};
+  $('progBar').style.width=(100*Q.answered/Math.max(1,Q.total))+'%';
+  if(c.intro)renderIntro(c.item);else renderQuiz(c);
+}
+function renderIntro(it){
+  const s=$('stage');
+  if(it.kind==='glyph'){
+    s.innerHTML=`<div class="intro"><div style="text-align:center"><span class="tag">NEW ${it.lvl===1&&it.font==='leg'?'COMBO':it.r.match(/[0-9]/)?'NUMBER':it.r.match(/[A-Z]/)?'LETTER':'SYMBOL'}</span></div>
+    <div class="show glyph">${glyphSpan(it)}</div>
+    <div class="nm">${esc(it.r)} <span>· ${esc(it.name)}</span></div>
+    <div class="hint">${esc(it.hint)}</div>
+    <button class="big-btn" onclick="introDone()">Got it</button></div>`;
+  }else{
+    s.innerHTML=`<div class="intro"><div style="text-align:center"><span class="tag">NEW ${it.kind==='word'?'WORD':'PHRASE'}</span></div>
+    <div class="show ${it.kind}">${aurHTML(it.r,{show:true})}</div>
+    <div class="hint">Read it letter by letter, then say it out loud.</div>
+    <button class="big-btn" onclick="introDone()">Got it</button></div>`;
+  }
+}
+function introDone(){Q.pos++;next();}
+
+function distractGlyphs(it,k){
+  const p=ITEMS.filter(i=>i.kind==='glyph'&&i.lvl<=Math.max(S.unlocked,0)&&i!==it&&i.font===it.font);
+  const all=p.length>=k?p:ITEMS.filter(i=>i.kind==='glyph'&&i!==it);
+  const look=(LOOKALIKE.find(g=>g.includes(it.r))||[]).filter(r=>r!==it.r).map(r=>GLYPH_BY_R[r]).filter(Boolean);
+  const b=(st(it.id)||{}).b||0;
+  let picks=(b>=2||Q.mode==='look')?look.slice(0,k):[];
+  const seen=shuffle(all.filter(i=>st(i.id)&&!picks.includes(i)));
+  const rest=shuffle(all.filter(i=>!st(i.id)&&!picks.includes(i)));
+  picks=picks.concat(seen,rest).slice(0,k);
+  return picks;
+}
+function distractWords(it,k){
+  const same=ITEMS.filter(i=>i.kind==='word'&&i!==it);
+  return shuffle(same).sort((a,b)=>Math.abs(a.r.length-it.r.length)-Math.abs(b.r.length-it.r.length)).slice(0,8).sort(()=>Math.random()-.5).slice(0,k);
+}
+function renderQuiz(c){
+  const it=c.item,s=$('stage');const b=(st(it.id)||{}).b||0;
+  if(it.kind==='glyph'){
+    const dir=(b>=2||c.look)&&Math.random()<.5?'g':'r';
+    const opts=shuffle([it].concat(distractGlyphs(it,3)));
+    CUR.answer=it.r;
+    if(dir==='r'){
+      s.innerHTML=`<div class="prompt">What letter is this?</div><div class="show glyph">${glyphSpan(it)}</div>
+      <div class="opts">${opts.map(o=>`<button class="opt" data-v="${esc(o.r)}">${esc(o.r)}</button>`).join('')}</div>`;
+    }else{
+      s.innerHTML=`<div class="prompt">Find the glyph for</div><div class="show roman">${esc(it.r)}</div>
+      <div class="opts">${opts.map(o=>`<button class="opt g" data-v="${esc(o.r)}">${glyphSpan(o)}</button>`).join('')}</div>`;
+    }
+    s.querySelectorAll('.opt').forEach(bt=>bt.onclick=()=>pick(bt));
+  }else if(it.kind==='word'&&b<2){
+    const opts=shuffle([it].concat(distractWords(it,3)));
+    CUR.answer=it.r;
+    s.innerHTML=`<div class="prompt">What does this say?</div><div class="show word">${aurHTML(it.r)}</div>
+    <div class="opts">${opts.map(o=>`<button class="opt w" data-v="${esc(o.r)}">${esc(o.r)}</button>`).join('')}</div>`;
+    s.querySelectorAll('.opt').forEach(bt=>bt.onclick=()=>pick(bt));
+  }else{
+    CUR.answer=it.r;
+    s.innerHTML=`<div class="prompt">Type what this says</div><div class="show ${it.kind}" id="showBox">${aurHTML(it.r,{peek:true})}</div>
+    <div class="tip">Stuck? Tap a glyph to peek at its letter.</div>
+    <form id="typeForm" autocomplete="off"><input class="type" id="typeIn" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="Your answer">
+    <button class="big-btn" type="submit">Check</button></form>`;
+    $('showBox').querySelectorAll('.tok').forEach(t=>t.onclick=()=>{t.querySelector('.pk').textContent=t.dataset.r;CUR.peeked=true;});
+    $('typeForm').onsubmit=e=>{e.preventDefault();typed();};
+    setTimeout(()=>{try{$('typeIn').focus();}catch(e){}},50);
+  }
+}
+const norm=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,'');
+function pick(bt){
+  if(CUR.locked)return;CUR.locked=true;
+  const ok=bt.dataset.v===CUR.answer;
+  $('stage').querySelectorAll('.opt').forEach(o=>{o.disabled=true;if(o.dataset.v===CUR.answer)o.classList.add('right');});
+  if(!ok)bt.classList.add('wrong');
+  grade(ok);
+}
+function typed(){
+  if(CUR.locked)return;
+  const v=$('typeIn').value;if(!v.trim()){$('typeIn').classList.add('shake');setTimeout(()=>$('typeIn').classList.remove('shake'),400);return;}
+  CUR.locked=true;$('typeIn').blur();
+  const ok=norm(v)===norm(CUR.answer);
+  if(!ok)$('showBox').querySelectorAll('.tok').forEach(t=>t.querySelector('.pk').textContent=t.dataset.r);
+  grade(ok,v);
+}
+
+/* ================= GRADING ================= */
+function grade(ok,typedVal){
+  const it=CUR.card.item,id=it.id,t=today();
+  let s=st(id);const wasNew=!s;
+  if(!s)s=S.items[id]={b:0,due:t,right:0,wrong:0};
+  const dueNow=s.due<=t;
+  if(ok){
+    s.right++;Q.right++;
+    if(wasNew){s.b=1;s.due=addDays(t,1);}
+    /* only a clean answer on a card that is actually due moves it up; cramming extra reps does not */
+    else if(dueNow&&!CUR.peeked&&!Q.wrongIds.has(id)){s.b=Math.min(6,s.b+1);s.due=addDays(t,INT[s.b]);}
+  }else{
+    s.wrong++;s.b=s.b>=3?1:0;s.due=addDays(t,1);Q.wrongIds.add(id);buzz();
+    if(!Q.requeued.has(id)){Q.requeued.add(id);const at=Math.min(Q.queue.length,Q.pos+3);Q.queue.splice(at,0,{item:it,intro:false,look:CUR.card.look});Q.total++;}
+  }
+  Q.answered++;
+  if(Q.mode==='daily'){dayRec().n++;}
+  checkUnlock();save();
+  $('progBar').style.width=(100*Q.answered/Math.max(1,Q.total))+'%';
+  showFb(ok,it);
+}
+function showFb(ok,it){
+  const fb=$('fb');fb.className='fb '+(ok?'good':'bad');
+  const ansLine=it.kind==='glyph'
+    ?`<span class="g">${glyphSpan(it)}</span> = <b>${esc(it.r)}</b> · ${esc(it.name)}`
+    :`It says <b>${esc(it.r)}</b>`;
+  const peekNote=ok&&CUR.peeked?' (with a peek, so it will come back sooner)':'';
+  $('fbIn').innerHTML=ok
+    ?`<div class="h">Correct${peekNote}</div><div class="ans">${ansLine}</div>${it.kind!=='glyph'?'':''}<button class="big-btn" id="contBtn">Continue</button>`
+    :`<div class="h">Not quite</div><div class="ans">${ansLine}</div>${it.hint?`<div class="hint">${esc(it.hint)}</div>`:''}<button class="big-btn" id="contBtn">Continue</button>`;
+  requestAnimationFrame(()=>fb.classList.add('on'));
+  $('contBtn').onclick=()=>{Q.pos++;next();};
+  if(ok&&it.kind==='glyph'&&!CUR.peeked){CUR.auto=setTimeout(()=>{if(fb.classList.contains('on')){Q.pos++;next();}},900);}
+}
+function hideFb(){clearTimeout(CUR&&CUR.auto);$('fb').classList.remove('on');}
+
+/* ================= FINISH ================= */
+function finish(){
+  let note='';
+  const rec=dayRec();
+  if(Q.mode==='daily'&&!rec.met&&rec.n>=Math.min(S.goal,Q.total)){rec.met=true;note=bumpStreak();}
+  save();
+  const pct=Q.answered?Math.round(100*Q.right/Q.answered):0;
+  const d=$('done');
+  const title=Q.mode==='daily'?(rec.met?'Done for today':'Nice work'):Q.mode==='look'?'Lookalikes done':'Extra practice done';
+  d.innerHTML=`<div class="done"><div class="glyph can">${pickGlyph()}</div><h1>${title}</h1>
+    <div class="sub">${rec.met&&Q.mode==='daily'?'That counts for today. Come back tomorrow.':'Anything you missed will come back soon.'}</div>
+    ${note?`<div class="card" style="margin-top:14px">${esc(note)}</div>`:''}
+    <div class="stats3"><div><b>${liveStreak()}</b>day streak</div><div><b>${Q.answered}</b>cards</div><div><b>${pct}%</b>right</div></div>
+    <button class="big-btn" onclick="go('home')">Home</button>
+    <button class="big-btn alt" style="margin-top:12px" onclick="startDaily()">10 more cards</button></div>`;
+  Q=null;go('done');
+}
+function pickGlyph(){const l=ITEMS.filter(i=>i.lvl===0);return l[Math.floor(Math.random()*l.length)].r;}
+function quitSession(){
+  if(Q&&Q.answered>0&&Q.mode==='daily'){/* progress already saved per card */}
+  hideFb();Q=null;go('home');
+}
+
+/* ================= SCREENS ================= */
+function go(id){['home','session','done','chart'].forEach(x=>$(x).classList.toggle('hidden',x!==id));if(id==='home')renderHome();window.scrollTo(0,0);}
+function renderHome(){
+  dayRec();checkUnlock();save();
+  const sk=liveStreak();
+  $('streak').innerHTML=`<b>${sk}</b> day${sk===1?'':'s'}`;
+  $('todayGlyph').textContent=pickGlyph();
+  const dueCount=pool().filter(isDue).length;
+  if(S.day.met){
+    $('todayT1').textContent='Done for today ✓';
+    $('todayT2').textContent=dueCount?`${dueCount} card${dueCount===1?'':'s'} still due if you want more`:'Come back tomorrow, or keep going.';
+    $('startBtn').textContent='Practice 10 more';
+  }else{
+    const left=Math.max(0,S.goal-S.day.n);
+    $('todayT1').textContent=S.day.n?`${left} cards left today`:`Today: ${S.goal} cards, about 5 minutes`;
+    $('todayT2').textContent=Object.keys(S.items).length?`${dueCount} due for review`:'Start with your first letters.';
+    $('startBtn').textContent=S.day.n?'Keep going':'Start';
+  }
+  $('levels').innerHTML=LEVELS.map((L,l)=>{
+    const inf=levelInfo(l);const locked=l>S.unlocked;
+    return `<button class="lvl ${l===S.unlocked?'cur':''} ${locked?'locked':''}" onclick="levelTap(${l})">
+      <div class="num">${L.n}</div><div class="info"><div class="name">${L.name}${locked?' 🔒':''}</div>
+      <div class="sub">${locked?L.desc:`${inf.strong} of ${inf.total} solid · ${inf.seen} seen`}</div>
+      <div class="bar"><i style="width:${Math.round(100*inf.pct)}%"></i></div></div></button>`;
+  }).join('');
+  const weak=ITEMS.filter(i=>st(i.id)&&st(i.id).wrong>0).sort((a,b)=>(st(b.id).wrong-st(b.id).right*.3)-(st(a.id).wrong-st(a.id).right*.3)).slice(0,8);
+  $('weakWrap').classList.toggle('hidden',!weak.length);
+  $('weak').innerHTML=weak.map(i=>`<div class="chip">${i.kind==='glyph'?`<span class="g">${glyphSpan(i)}</span>`:''}${esc(i.r)}</div>`).join('');
+  $('segGoal').innerHTML=[10,15,20].map(n=>`<button class="${S.goal===n?'on':''}" onclick="setGoal(${n})">${n}</button>`).join('');
+  $('segLeg').innerHTML=`<button class="${!S.legends?'on':''}" onclick="setLeg(false)">Off</button><button class="${S.legends?'on':''}" onclick="setLeg(true)">On</button>`;
+  const standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  $('installTip').classList.toggle('hidden',!!(standalone||S.installHidden));
+}
+function setGoal(n){S.goal=n;save();renderHome();}
+function setLeg(v){S.legends=v;save();renderHome();toast(v?'Words will show combo glyphs.':'Words will show one glyph per letter.');}
+function dismissInstall(){S.installHidden=true;save();renderHome();}
+function levelTap(l){
+  if(l<=S.unlocked){showChart(l);return;}
+  modal(`<b>Skip ahead to level ${LEVELS[l].n}?</b><div class="sub" style="margin:8px 0 14px">Use this if you already know the earlier material. Everything before it stays in your reviews.</div>
+  <div class="row"><button class="big-btn alt" onclick="closeModal()">Cancel</button><button class="big-btn" onclick="S.unlocked=${l};save();closeModal();renderHome();toast('Level ${LEVELS[l].n} unlocked')">Unlock</button></div>`);
+}
+function showChart(only){
+  const lv=typeof only==='number'?[only]:[0,1].filter(l=>l<=Math.max(1,S.unlocked));
+  let h='';
+  lv.forEach(l=>{
+    const its=ITEMS.filter(i=>i.lvl===l);
+    h+=`<h2>${LEVELS[l].n} · ${LEVELS[l].name}</h2>`;
+    if(its[0].kind==='glyph'){
+      h+=`<div class="grid">${its.map(i=>`<button class="cell ${st(i.id)?'':'new'}" onclick="toast(${esc(JSON.stringify(i.r+': '+i.hint))})"><div class="g">${glyphSpan(i)}</div><div class="r">${esc(i.r)}</div><div class="n">${esc(i.name)}</div></button>`).join('')}</div>`;
+    }else{
+      h+=its.map(i=>`<div class="card ${st(i.id)?'':'cell new'}" style="padding:10px 12px;margin-bottom:8px"><div style="font-size:26px">${aurHTML(i.r,{show:true})}</div></div>`).join('');
+    }
+  });
+  $('chartBody').innerHTML=h;go('chart');
+}
+function showBackup(){
+  const code=btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+  modal(`<b>Back up or move progress</b><div class="sub" style="margin:6px 0">Progress is saved on this device only. To move it, copy this code and paste it on the other device.</div>
+  <textarea id="bk">${code}</textarea>
+  <div class="row" style="margin-top:10px"><button class="big-btn alt" onclick="copyBk()">Copy</button><button class="big-btn alt" onclick="importBk()">Load pasted code</button></div>
+  <button class="link" onclick="closeModal()">Close</button>`);
+}
+function copyBk(){const t=$('bk');t.select();try{navigator.clipboard.writeText(t.value).then(()=>toast('Copied'),()=>{document.execCommand('copy');toast('Copied');});}catch(e){document.execCommand('copy');toast('Copied');}}
+function importBk(){try{const s=JSON.parse(decodeURIComponent(escape(atob($('bk').value.trim()))));if(s.v!==1)throw 0;S=Object.assign(blank(),s);save();closeModal();renderHome();toast('Progress loaded');}catch(e){toast('That code did not work. Paste the whole thing.');}}
+function askReset(){modal(`<b>Reset all progress?</b><div class="sub" style="margin:8px 0 14px">Your streak and every card go back to zero. This can't be undone.</div><div class="row"><button class="big-btn alt" onclick="closeModal()">Cancel</button><button class="big-btn" style="background:var(--bad);box-shadow:0 4px 0 #8a1f2e" onclick="S=blank();save();closeModal();renderHome();toast('Progress reset')">Reset</button></div>`);}
+function modal(html){closeModal();const m=document.createElement('div');m.className='modal';m.id='modal';m.innerHTML=`<div class="card">${html}</div>`;m.onclick=e=>{if(e.target===m)closeModal();};document.body.appendChild(m);}
+function closeModal(){const m=$('modal');if(m)m.remove();}
+
+/* ================= BOOT ================= */
+document.fonts&&document.fonts.load('40px AurC');document.fonts&&document.fonts.load('40px AurL');
+renderHome();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('home').classList.contains('hidden'))renderHome();});
+if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{});}
+</script>
+</body>
+</html>
