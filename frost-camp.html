@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Frost Camp</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#BFD9EE">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+<style>
+/* Frost Camp: a snowy camp cooking game. Walk with a floating joystick,
+   carry meat to the fires, carry cooked meat to the tables, pick up cash,
+   and spend it on the dark squares to grow the camp. */
+:root{
+  --ink:#2A2238;
+  --paper:#FFFDF6;
+  --ice:#BFD9EE;
+  --gold:#FFC93D;
+  --font-display:'Fredoka','Arial Rounded MT Bold','Trebuchet MS',sans-serif;
+  --font-body:'Nunito','Avenir Next','Segoe UI',sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{
+  background:var(--ice);color:var(--ink);font-family:var(--font-body);font-weight:700;
+  overflow:hidden;overscroll-behavior:none;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+#bar{
+  display:flex;align-items:center;gap:10px;
+  padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
+  background:var(--ice);border-bottom:4px solid var(--ink);z-index:2;
+}
+#bar h1{flex:1;margin:0;font-family:var(--font-display);font-size:clamp(22px,4vw,32px);text-shadow:3px 3px 0 var(--paper)}
+.pill{
+  display:flex;align-items:center;gap:8px;font-family:var(--font-display);font-weight:700;font-size:24px;
+  background:var(--paper);border:4px solid var(--ink);border-radius:18px;box-shadow:0 4px 0 var(--ink);padding:4px 14px;
+}
+.pill svg{width:26px;height:26px}
+.iconBtn{
+  width:52px;height:52px;display:grid;place-items:center;background:var(--paper);
+  border:4px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);cursor:pointer;padding:0;
+}
+.iconBtn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.iconBtn svg{width:26px;height:26px}
+#stage{position:relative;flex:1;min-height:0}
+#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#tip{
+  position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  max-width:min(92%,640px);text-align:center;font-family:var(--font-display);font-weight:600;font-size:clamp(17px,2.6vw,22px);
+  background:var(--paper);border:4px solid var(--ink);border-radius:18px;box-shadow:0 5px 0 var(--ink);padding:8px 18px;
+  pointer-events:none;
+}
+#tip[hidden]{display:none}
+#cardWrap{position:absolute;inset:0;display:grid;place-items:center;background:rgba(42,34,56,.45);z-index:5;padding:16px}
+#cardWrap[hidden]{display:none}
+#card{
+  width:min(520px,100%);max-height:100%;overflow:auto;text-align:center;background:var(--paper);
+  border:5px solid var(--ink);border-radius:28px;box-shadow:0 8px 0 var(--ink);padding:22px 22px 24px;
+}
+#card h2{font-family:var(--font-display);font-size:clamp(28px,5vw,40px);margin:0 0 8px}
+#card p{font-size:18px;line-height:1.4;margin:0 0 14px}
+#card .how{text-align:left;font-size:17px;margin:0 0 16px;padding-left:22px;line-height:1.45}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:160px;margin:6px;
+  font-family:var(--font-display);font-weight:700;font-size:24px;color:var(--ink);
+  background:var(--gold);border:4px solid var(--ink);border-radius:20px;box-shadow:0 5px 0 var(--ink);
+  padding:12px 22px;cursor:pointer;text-decoration:none;
+}
+.btn.alt{background:var(--paper);font-size:20px;min-width:0}
+.btn.warn{background:#FFB3B3;font-size:18px;min-width:0}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+#l2toast{
+  position:fixed;left:50%;top:96px;transform:translate(-50%,-10px);opacity:0;pointer-events:none;z-index:9;
+  font-family:var(--font-display);font-weight:700;font-size:22px;background:var(--paper);
+  border:4px solid var(--ink);border-radius:18px;box-shadow:0 5px 0 var(--ink);padding:8px 18px;transition:opacity .2s,transform .2s;
+}
+#l2toast.show{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){#l2toast{transition:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="bar">
+    <h1>Frost Camp</h1>
+    <div class="pill" aria-label="Money"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" fill="#5DC26A" stroke="#2A2238" stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="#BFF0C3" stroke="#2A2238" stroke-width="1.6"/></svg><span id="money">$0</span></div>
+    <button id="pauseBtn" class="iconBtn" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5" fill="#2A2238"/><rect x="14" y="5" width="4" height="14" rx="1.5" fill="#2A2238"/></svg></button>
+  </div>
+  <div id="stage">
+    <canvas id="game" aria-label="Frost Camp play area. Touch anywhere and drag to walk."></canvas>
+    <div id="tip" hidden></div>
+    <div id="cardWrap" hidden><div id="card" role="dialog" aria-modal="true"></div></div>
+  </div>
+</div>
+
+<script src="lv2kit.js"></script>
+<script>
+(function () {
+  'use strict';
+  var M = L2.math, D = L2.draw, INK = D.INK;
+  var $ = function (id) { return document.getElementById(id); };
+  var SAVE_KEY = 'frostCamp';
+
+  /* ================= the camp map ================= */
+  /* Everything lives in "world" units. The camera follows the player. */
+  var WORLD_W = 1600, WORLD_H = 1300;
+  var CAMP = { left: 120, top: 120, right: 1480, bottom: 1180 };   /* fence; the right side is open for campers */
+  var WALK = { left: 165, top: 165, right: 1320, bottom: 1135 };   /* where the player can walk */
+
+  var MEAT = { x: 320, y: 340, r: 70, n: 24, max: 30, regen: 0 };
+  var WOOD = { x: 320, y: 930, r: 58, n: 16, max: 20, regen: 0 };
+  var TRASH = { x: 470, y: 1090, r: 28 };
+  var HEATER = { x: 1240, y: 640, r: 34 };
+  var LODGE = { x: 1220, y: 245, r: 95 };
+  var FIRES = [
+    { x: 690, y: 400 },
+    { x: 690, y: 660 },
+    { x: 690, y: 920 }
+  ];
+  var TABLES = [
+    { x: 1060, y: 430 },
+    { x: 1060, y: 850 }
+  ];
+  FIRES.forEach(function (f) { f.r = 52; f.built = false; f.inp = 0; f.roast = []; f.out = 0; f.fuel = 100; });
+  TABLES.forEach(function (t) { t.r = 62; t.built = false; t.n = 0; t.cash = 0; t.line = []; t.spawn = 1; t.serve = 0; });
+
+  /* the things you can build, in the order the dark squares show up */
+  var BUILDS = [
+    { id: 'fire2',   name: 'Fire pit',      price: 40,  x: FIRES[1].x, y: FIRES[1].y },
+    { id: 'bag1',    name: 'Bigger bag',    price: 60,  x: 900,  y: 1090 },
+    { id: 'heater',  name: 'Heater',        price: 90,  x: HEATER.x, y: HEATER.y },
+    { id: 'table2',  name: 'Second table',  price: 130, x: TABLES[1].x, y: TABLES[1].y },
+    { id: 'cook',    name: 'Meat helper',   price: 170, x: 480,  y: 560 },
+    { id: 'woodman', name: 'Wood helper',   price: 200, x: 480,  y: 770 },
+    { id: 'fire3',   name: 'Fire pit',      price: 240, x: FIRES[2].x, y: FIRES[2].y },
+    { id: 'server',  name: 'Server helper', price: 290, x: 880,  y: 650 },
+    { id: 'fast',    name: 'Hot fires',     price: 340, x: 900,  y: 1090 },
+    { id: 'bigcamp', name: 'Camp sign',     price: 420, x: 1220, y: 1060 },
+    { id: 'bag2',    name: 'Huge bag',      price: 480, x: 900,  y: 1090 },
+    { id: 'lodge',   name: 'Big lodge',     price: 900, x: LODGE.x, y: LODGE.y }
+  ];
+  var BUILD_INFO = {
+    fire2: 'A second fire pit!', bag1: 'You can carry 8 now!', heater: 'Campers stay warm longer!',
+    table2: 'A second table means a second line!', cook: 'A helper will carry meat to the fires!',
+    woodman: 'A helper will keep the fires fed with wood!', fire3: 'A third fire pit!',
+    server: 'A helper will carry cooked meat to the tables!', fast: 'Fires cook faster now!',
+    bigcamp: 'More campers come, and they pay more!', bag2: 'You can carry 12 now!', lodge: 'The big lodge is done!'
+  };
+
+  /* ================= game state ================= */
+  var S = {
+    money: 0,
+    owned: [],
+    tut: 0,
+    pads: {}        /* money already paid into each dark square */
+  };
+  var player = { x: 560, y: 560, face: 1, walk: 0, type: null, n: 0, xfer: 0 };
+  var helpers = [];
+  var campers = [];   /* campers who are leaving (the ones in line live in table.line) */
+  var coins = [];     /* cash flying to the player */
+  var puffs = [];
+  var floats = L2.floats();
+  var running = false, lastTouch = Date.now(), saveTimer = 0, payTimer = 0;
+  var ui = { started: false, restartArmed: false };
+
+  function has(id) { return S.owned.indexOf(id) >= 0; }
+  function cap() { return has('bag2') ? 12 : has('bag1') ? 8 : 4; }
+  function cookTime() { return has('fast') ? 2.6 : 4; }
+  function warmTime() { return has('heater') ? 95 : 55; }
+  function spawnEvery() { return has('bigcamp') ? 2.8 : 4.2; }
+  function price() { return has('lodge') ? 8 : has('bigcamp') ? 6 : 5; }
+
+  function applyOwned() {
+    FIRES[0].built = true;
+    TABLES[0].built = true;
+    if (has('fire2')) FIRES[1].built = true;
+    if (has('fire3')) FIRES[2].built = true;
+    if (has('table2')) TABLES[1].built = true;
+    helpers = [];
+    if (has('cook')) addHelper('cook');
+    if (has('woodman')) addHelper('wood');
+    if (has('server')) addHelper('server');
+  }
+  function addHelper(role) {
+    var spots = { cook: [480, 560], wood: [480, 770], server: [880, 650] };
+    var colors = { cook: '#FF8A3D', wood: '#8B5A2B', server: '#E8456B' };
+    helpers.push({ role: role, x: spots[role][0], y: spots[role][1], face: 1, walk: 0, type: null, n: 0,
+      xfer: 0, mode: 'fetch', src: null, wait: 0, color: colors[role] });
+  }
+
+  /* ================= saving ================= */
+  function save() {
+    L2.store.save(SAVE_KEY, {
+      money: S.money, owned: S.owned, tut: S.tut, pads: S.pads,
+      cash: TABLES.map(function (t) { return t.cash; }),
+      sound: L2.sound.on
+    });
+  }
+  function load() {
+    var v = L2.store.load(SAVE_KEY, null);
+    if (!v) return false;
+    S.money = v.money || 0;
+    S.owned = Array.isArray(v.owned) ? v.owned : [];
+    S.tut = v.tut || 0;
+    S.pads = v.pads || {};
+    if (Array.isArray(v.cash)) v.cash.forEach(function (c, i) { if (TABLES[i]) TABLES[i].cash = c || 0; });
+    if (typeof v.sound === 'boolean') L2.sound.on = v.sound;
+    return true;
+  }
+
+  /* ================= sounds ================= */
+  var snd = {
+    pick: function (n) { L2.sound.tone(420 + n * 40, 0.06, 'triangle', 0.06); },
+    drop: function () { L2.sound.tone(300, 0.07, 'sine', 0.06, 0, 200); },
+    log: function () { L2.sound.tone(160, 0.1, 'square', 0.04); },
+    cash: function () { L2.sound.tone(1320, 0.08, 'square', 0.04); L2.sound.tone(1760, 0.12, 'square', 0.04, 0.06); },
+    pay: function () { L2.sound.tone(700, 0.04, 'triangle', 0.04); },
+    build: function () { L2.sound.tune([523, 659, 784, 1047], 0.09, 'triangle', 0.1); },
+    brr: function () { L2.sound.tone(260, 0.4, 'sawtooth', 0.03, 0, 180); },
+    yum: function () { L2.sound.tone(660, 0.08, 'sine', 0.06); L2.sound.tone(880, 0.1, 'sine', 0.06, 0.08); },
+    win: function () { L2.sound.tune([523, 659, 784, 1047, 1319, 1568], 0.12, 'triangle', 0.12); }
+  };
+
+  /* ================= screen and camera ================= */
+  var scr = L2.screen($('game'));
+  var ctx = scr.ctx;
+  var cam = { x: 0, y: 0, z: 1 };
+  function updateCamera() {
+    cam.z = M.clamp(Math.min(scr.w, scr.h) / 860, 0.6, 1.25);
+    var vw = scr.w / cam.z, vh = scr.h / cam.z;
+    var tx = player.x - vw / 2, ty = player.y - vh / 2;
+    cam.x = vw >= WORLD_W ? (WORLD_W - vw) / 2 : M.clamp(tx, 0, WORLD_W - vw);
+    cam.y = vh >= WORLD_H ? (WORLD_H - vh) / 2 : M.clamp(ty, 0, WORLD_H - vh);
+  }
+
+  var stick = L2.stick($('game'), {
+    radius: 62,
+    onDown: function () { L2.sound.wake(); lastTouch = Date.now(); }
+  });
+
+  /* ================= helpers for moving items ================= */
+  /* An item moves from one stack to another every so often while you stand close. */
+  function near(a, b, extra) { return M.dist(a.x, a.y, b.x, b.y) < b.r + (extra || 46); }
+  function canTake(who, type) { return (who.type === null || who.type === type) && who.n < (who.cap || cap()); }
+  function give(who, type) { who.type = type; who.n++; }
+  function takeOne(who) { who.n--; if (who.n <= 0) { who.n = 0; who.type = null; } }
+
+  /* ================= the player ================= */
+  function updatePlayer(dt) {
+    var mv = stick.read();
+    var speed = 250;
+    var len = Math.hypot(mv.x, mv.y);
+    if (len > 0.05) {
+      player.x += mv.x * speed * dt;
+      player.y += mv.y * speed * dt;
+      if (Math.abs(mv.x) > 0.1) player.face = mv.x > 0 ? 1 : -1;
+      player.walk += dt * 10 * Math.min(1, len);
+      lastTouch = Date.now();
+    } else {
+      player.walk = 0;
+    }
+    player.x = M.clamp(player.x, WALK.left, WALK.right);
+    player.y = M.clamp(player.y, WALK.top, WALK.bottom);
+    pushOut(player);
+
+    /* moving items happens on a short timer so stacks grow one at a time */
+    player.xfer -= dt;
+    if (player.xfer <= 0) {
+      var moved = transferFor(player);
+      player.xfer = moved ? 0.085 : 0;
+    }
+
+    /* walk over cash to pick it up */
+    TABLES.forEach(function (t, i) {
+      if (!t.built || t.cash <= 0) return;
+      var cx = t.x, cy = t.y + 98;
+      if (M.dist(player.x, player.y, cx, cy) < 70) {
+        var amt = t.cash;
+        S.money += amt;
+        t.cash = 0;
+        for (var k = 0; k < Math.min(10, Math.ceil(amt / 5)); k++) {
+          coins.push({ x: cx + M.rnd(-20, 20), y: cy + M.rnd(-10, 10), t: -k * 0.04 });
+        }
+        floats.add(player.x, player.y - 70, '+$' + amt, '#8DF09A', 26);
+        snd.cash();
+        if (S.tut === 4) nextTip();
+        save();
+      }
+    });
+
+    /* stand on a dark square to pay for it */
+    payTimer -= dt;
+    var pad = padUnder(player);
+    if (pad && S.money > 0 && payTimer <= 0) {
+      var paid = S.pads[pad.id] || 0;
+      var chunk = Math.min(S.money, Math.max(1, Math.ceil(pad.price / 36)), pad.price - paid);
+      S.money -= chunk;
+      S.pads[pad.id] = paid + chunk;
+      payTimer = 0.04;
+      snd.pay();
+      if (S.pads[pad.id] >= pad.price) finishBuild(pad);
+    }
+  }
+
+  /* what the player (or a helper) does when standing near each place */
+  function transferFor(p) {
+    var i;
+    /* meat pile */
+    if (near(p, MEAT) && MEAT.n > 0 && canTake(p, 'raw')) {
+      MEAT.n--; give(p, 'raw'); snd.pick(p.n);
+      if (S.tut === 0) nextTip();
+      return true;
+    }
+    /* wood pile */
+    if (near(p, WOOD) && WOOD.n > 0 && canTake(p, 'wood')) {
+      WOOD.n--; give(p, 'wood'); snd.pick(p.n);
+      return true;
+    }
+    /* fire pits */
+    for (i = 0; i < FIRES.length; i++) {
+      var f = FIRES[i];
+      if (!f.built || !near(p, f)) continue;
+      if (p.type === 'raw' && f.inp < 8) {
+        takeOne(p); f.inp++; snd.drop();
+        if (S.tut === 1) nextTip();
+        return true;
+      }
+      if (p.type === 'wood' && f.fuel <= 78) {
+        takeOne(p); f.fuel = Math.min(100, f.fuel + 25); snd.log();
+        floats.add(f.x, f.y - 60, 'Warm!', '#FFC93D', 20);
+        if (S.tut === 6) nextTip();
+        return true;
+      }
+      if (f.out > 0 && canTake(p, 'cooked')) {
+        f.out--; give(p, 'cooked'); snd.pick(p.n);
+        if (S.tut === 2) nextTip();
+        return true;
+      }
+    }
+    /* tables */
+    for (i = 0; i < TABLES.length; i++) {
+      var t = TABLES[i];
+      if (!t.built || !near(p, t, 50)) continue;
+      if (p.type === 'cooked' && t.n < 10) {
+        takeOne(p); t.n++; snd.drop();
+        if (S.tut === 3) nextTip();
+        return true;
+      }
+    }
+    /* trash barrel: drop whatever you are holding */
+    if (p === player && p.n > 0 && near(p, TRASH, 40)) {
+      takeOne(p); snd.drop();
+      return true;
+    }
+    return false;
+  }
+
+  /* keep people from walking through fires, tables and piles */
+  function solids() {
+    var list = [MEAT, WOOD, TRASH];
+    FIRES.forEach(function (f) { if (f.built) list.push(f); });
+    TABLES.forEach(function (t) { if (t.built) list.push(t); });
+    if (has('heater')) list.push(HEATER);
+    if (has('lodge')) list.push(LODGE);
+    return list;
+  }
+  function pushOut(p) {
+    solids().forEach(function (o) {
+      var dx = p.x - o.x, dy = p.y - o.y, d = Math.hypot(dx, dy) || 0.01;
+      var min = o.r * 0.72 + 18;
+      if (d < min) { p.x = o.x + dx / d * min; p.y = o.y + dy / d * min; }
+    });
+  }
+
+  /* ================= dark squares (things to build) ================= */
+  function openPads() {
+    var list = [];
+    for (var i = 0; i < BUILDS.length && list.length < 2; i++) {
+      if (!has(BUILDS[i].id)) list.push(BUILDS[i]);
+    }
+    return list;
+  }
+  function padUnder(p) {
+    var pads = openPads();
+    for (var i = 0; i < pads.length; i++) {
+      if (Math.abs(p.x - pads[i].x) < 52 && Math.abs(p.y - pads[i].y) < 52) return pads[i];
+    }
+    return null;
+  }
+  function finishBuild(pad) {
+    S.owned.push(pad.id);
+    delete S.pads[pad.id];
+    applyOwned();
+    snd.build();
+    for (var i = 0; i < 10; i++) puffs.push({ x: pad.x + M.rnd(-50, 50), y: pad.y + M.rnd(-40, 40), t: -i * 0.03 });
+    floats.add(pad.x, pad.y - 70, 'Built!', '#FFC93D', 30);
+    L2.toast(BUILD_INFO[pad.id]);
+    if (S.tut === 5) nextTip();
+    save();
+    if (pad.id === 'lodge') setTimeout(showWin, 900);
+  }
+
+  /* ================= fires and piles ================= */
+  function updateStations(dt) {
+    MEAT.regen += dt;
+    if (MEAT.regen > 0.5) { MEAT.regen = 0; if (MEAT.n < MEAT.max) MEAT.n++; }
+    WOOD.regen += dt;
+    if (WOOD.regen > 0.7) { WOOD.regen = 0; if (WOOD.n < WOOD.max) WOOD.n++; }
+
+    FIRES.forEach(function (f) {
+      if (!f.built) return;
+      if (f.fuel <= 0) return;   /* no wood, no cooking */
+      while (f.roast.length < 4 && f.inp > 0) { f.inp--; f.roast.push(0); }
+      for (var i = f.roast.length - 1; i >= 0; i--) {
+        f.roast[i] += dt / cookTime();
+        if (f.roast[i] >= 1 && f.out < 12) {
+          f.roast.splice(i, 1);
+          f.out++;
+          f.fuel = Math.max(0, f.fuel - 8);
+        }
+      }
+    });
+  }
+
+  /* ================= campers ================= */
+  var PARKAS = ['#E8456B', '#4C8DF0', '#8B6BE8', '#3DB37A', '#F2A33A', '#2FB5C9'];
+  function slotX(t, i) { return t.x + 98 + i * 60; }
+
+  function updateCampers(dt) {
+    TABLES.forEach(function (t) {
+      if (!t.built) return;
+      /* new campers walk in from the right */
+      t.spawn -= dt;
+      if (t.spawn <= 0) {
+        t.spawn = spawnEvery() * M.rnd(0.8, 1.2);
+        if (t.line.length < 6) {
+          t.line.push({
+            x: WORLD_W + 40, y: t.y + M.rnd(-8, 8), want: M.rndInt(1, has('bag1') ? 4 : 3), got: 0,
+            warm: 1, color: M.pick(PARKAS), walk: 0, face: -1, hat: M.rndInt(0, 2)
+          });
+        }
+      }
+      /* everyone walks to their spot in line and slowly gets cold */
+      t.line.forEach(function (c, i) {
+        var tx = slotX(t, i), ty = t.y;
+        var d = M.dist(c.x, c.y, tx, ty);
+        if (d > 3) {
+          var sp = Math.min(d, 150 * dt);
+          c.x += (tx - c.x) / d * sp; c.y += (ty - c.y) / d * sp;
+          c.walk += dt * 9;
+        } else {
+          c.walk = 0;
+        }
+        c.warm -= dt / warmTime();
+      });
+      /* the camper at the front takes cooked meat off the table */
+      var front = t.line[0];
+      t.serve -= dt;
+      if (front && M.dist(front.x, front.y, slotX(t, 0), t.y) < 8 && t.n > 0 && t.serve <= 0) {
+        t.serve = 0.35;
+        t.n--; front.got++;
+        snd.pick(front.got);
+        if (front.got >= front.want) {
+          var tip = front.warm > 0.5 ? front.want : 0;
+          var pay = front.want * price() + tip;
+          t.cash += pay;
+          floats.add(front.x, front.y - 70, tip ? 'Yum! +tip' : 'Yum!', '#FFC93D', 20);
+          snd.yum();
+          leave(t, front, true);
+        }
+      }
+      /* anyone who gets too cold gives up and leaves */
+      for (var i = t.line.length - 1; i >= 0; i--) {
+        if (t.line[i].warm <= 0) {
+          floats.add(t.line[i].x, t.line[i].y - 70, 'Brrr!', '#A8D8FF', 22);
+          snd.brr();
+          leave(t, t.line[i], false);
+        }
+      }
+    });
+    /* campers walking away */
+    campers.forEach(function (c) {
+      c.x += 170 * dt; c.y += c.dy * dt; c.walk += dt * 9; c.face = 1;
+    });
+    campers = campers.filter(function (c) { return c.x < WORLD_W + 80; });
+  }
+  function leave(t, c, happy) {
+    t.line.splice(t.line.indexOf(c), 1);
+    c.happy = happy;
+    c.dy = M.rnd(-40, 40);
+    campers.push(c);
+  }
+
+  /* ================= helpers (bought workers) ================= */
+  /* Each helper fetches from a source, then delivers to whatever needs it most. */
+  function helperSource(h) {
+    if (h.role === 'cook') return MEAT;
+    if (h.role === 'wood') return WOOD;
+    var best = null;
+    FIRES.forEach(function (f) { if (f.built && f.out > 0 && (!best || f.out > best.out)) best = f; });
+    return best;
+  }
+  function helperTarget(h) {
+    var best = null;
+    if (h.role === 'cook') {
+      FIRES.forEach(function (f) { if (f.built && f.inp < 8 && (!best || f.inp < best.inp)) best = f; });
+    } else if (h.role === 'wood') {
+      FIRES.forEach(function (f) { if (f.built && f.fuel <= 70 && (!best || f.fuel < best.fuel)) best = f; });
+    } else {
+      TABLES.forEach(function (t) { if (t.built && t.n < 10 && (!best || t.n < best.n)) best = t; });
+    }
+    return best;
+  }
+  function updateHelpers(dt) {
+    helpers.forEach(function (h) {
+      h.cap = 4;
+      var goal;
+      if (h.mode === 'fetch') {
+        goal = helperSource(h);
+        if (h.n >= h.cap || (h.n > 0 && (!goal || h.wait > 1.2))) { h.mode = 'deliver'; h.wait = 0; }
+      } else {
+        goal = helperTarget(h);
+        if (h.n === 0) { h.mode = 'fetch'; }
+      }
+      if (!goal) { h.walk = 0; return; }
+      var d = M.dist(h.x, h.y, goal.x, goal.y);
+      var stopAt = goal.r + 30;
+      if (d > stopAt) {
+        var sp = 150 * dt;
+        h.x += (goal.x - h.x) / d * sp; h.y += (goal.y - h.y) / d * sp;
+        if (Math.abs(goal.x - h.x) > 4) h.face = goal.x > h.x ? 1 : -1;
+        h.walk += dt * 9;
+        h.wait = 0;
+      } else {
+        h.walk = 0;
+        h.xfer -= dt;
+        if (h.xfer <= 0) {
+          h.xfer = 0.16;
+          var moved = helperMove(h, goal);
+          if (!moved) h.wait += 0.16;
+        }
+      }
+    });
+  }
+  function helperMove(h, goal) {
+    if (h.mode === 'fetch') {
+      if (h.role === 'cook' && goal.n > 0 && canTake(h, 'raw')) { goal.n--; give(h, 'raw'); return true; }
+      if (h.role === 'wood' && goal.n > 0 && canTake(h, 'wood')) { goal.n--; give(h, 'wood'); return true; }
+      if (h.role === 'server' && goal.out > 0 && canTake(h, 'cooked')) { goal.out--; give(h, 'cooked'); return true; }
+      return false;
+    }
+    if (h.role === 'cook' && goal.inp < 8) { takeOne(h); goal.inp++; return true; }
+    if (h.role === 'wood' && goal.fuel <= 78) { takeOne(h); goal.fuel = Math.min(100, goal.fuel + 25); return true; }
+    if (h.role === 'server' && goal.n < 10) { takeOne(h); goal.n++; return true; }
+    return false;
+  }
+
+  /* ================= how to play tips ================= */
+  var TIPS = [
+    'Walk to the meat pile to grab some meat.',
+    'Carry the meat to the fire pit.',
+    'When it is cooked, grab the cooked meat from the fire.',
+    'Put the cooked meat on the table for the campers.',
+    'Campers leave cash. Walk over it to pick it up!',
+    'Stand on a dark square to spend cash and build.',
+    'Fires burn out! Bring logs from the wood pile when the flame bar gets low.'
+  ];
+  function tipTarget() {
+    switch (S.tut) {
+      case 0: return MEAT;
+      case 1: case 2: return FIRES[0];
+      case 3: return TABLES[0];
+      case 4: return { x: TABLES[0].x, y: TABLES[0].y + 98, r: 12 };
+      case 5: return openPads()[0];
+      case 6: return WOOD;
+    }
+    return null;
+  }
+  function nextTip() {
+    S.tut++;
+    showTip();
+    save();
+  }
+  function showTip() {
+    var el = $('tip');
+    if (S.tut < TIPS.length) { el.textContent = TIPS[S.tut]; el.hidden = false; }
+    else el.hidden = true;
+  }
+
+  /* ================= update ================= */
+  function update(dt) {
+    if (!running) return;
+    updatePlayer(dt);
+    updateStations(dt);
+    updateCampers(dt);
+    updateHelpers(dt);
+    floats.update(dt);
+    coins.forEach(function (c) {
+      c.t += dt * 2.2;
+      if (c.t > 0) { var k = M.easeOut(Math.min(1, c.t)); c.x = M.lerp(c.x, player.x, k * 0.35); c.y = M.lerp(c.y, player.y - 40, k * 0.35); }
+    });
+    coins = coins.filter(function (c) { return c.t < 1; });
+    puffs.forEach(function (p) { p.t += dt * 1.6; });
+    puffs = puffs.filter(function (p) { return p.t < 1; });
+    saveTimer += dt;
+    if (saveTimer > 5) { saveTimer = 0; save(); }
+    $('money').textContent = '$' + S.money;
+  }
+
+  /* ================= drawing ================= */
+  /* fixed random spots so piles and snow look the same every frame */
+  var seed = 7;
+  function srand() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
+  var meatSpots = [], logSpots = [], rocks = [], snowDots = [];
+  (function () {
+    var i;
+    for (i = 0; i < 30; i++) meatSpots.push({ x: (srand() - 0.5) * 100, y: (srand() - 0.5) * 80, a: srand() * 6.28 });
+    for (i = 0; i < 20; i++) logSpots.push({ row: Math.floor(i / 5), col: i % 5 });
+    for (i = 0; i < 46; i++) {
+      var side = i % 3, x, y;
+      if (side === 0) { x = srand() * WORLD_W; y = srand() * 90; }
+      else if (side === 1) { x = srand() * 90; y = srand() * WORLD_H; }
+      else { x = srand() * WORLD_W; y = WORLD_H - srand() * 100; }
+      rocks.push({ x: x, y: y, r: 40 + srand() * 50, s: Math.floor(srand() * 3) });
+    }
+    for (i = 0; i < 26; i++) rocks.push({ x: WORLD_W - srand() * 110, y: srand() * WORLD_H, r: 36 + srand() * 40, s: Math.floor(srand() * 3), right: true });
+    /* keep the two lanes where campers walk in clear of snow rocks */
+    rocks = rocks.filter(function (r) {
+      if (r.x < CAMP.right - 60) return true;
+      return TABLES.every(function (t) { return Math.abs(r.y - t.y) > r.r + 50; });
+    });
+    for (i = 0; i < 160; i++) snowDots.push({ x: srand() * WORLD_W, y: srand() * WORLD_H, r: 1 + srand() * 3 });
+  })();
+
+  function drawGround(clock) {
+    ctx.fillStyle = '#EAF3FA';
+    ctx.fillRect(-200, -200, WORLD_W + 400, WORLD_H + 400);
+    /* packed dirt inside the camp */
+    ctx.fillStyle = '#C99A78';
+    D.rrect(ctx, CAMP.left, CAMP.top, WORLD_W + 200 - CAMP.left, CAMP.bottom - CAMP.top, 30);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.08)';
+    for (var i = 0; i < 40; i++) {
+      var gx = CAMP.left + 40 + (i * 137) % (CAMP.right - CAMP.left - 80);
+      var gy = CAMP.top + 40 + (i * 251) % (CAMP.bottom - CAMP.top - 80);
+      D.ell(ctx, gx, gy, 26, 12); ctx.fill();
+    }
+    /* path where campers walk in */
+    TABLES.forEach(function (t) {
+      if (!t.built) return;
+      ctx.fillStyle = 'rgba(255,255,255,.18)';
+      D.rrect(ctx, t.x + 60, t.y - 34, WORLD_W, 68, 30); ctx.fill();
+    });
+  }
+  function drawRock(r) {
+    var shades = ['#D7E6F2', '#CADDEE', '#E2EDF6'];
+    ctx.fillStyle = shades[r.s];
+    ctx.strokeStyle = '#8FA9C4'; ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (var k = 0; k < 7; k++) {
+      var a = k / 7 * Math.PI * 2, rr = r.r * (0.8 + ((k * 37 + r.s * 13) % 10) / 40);
+      ctx[k ? 'lineTo' : 'moveTo'](r.x + Math.cos(a) * rr, r.y + Math.sin(a) * rr * 0.8);
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.6)';
+    D.ell(ctx, r.x - r.r * 0.2, r.y - r.r * 0.25, r.r * 0.35, r.r * 0.18); ctx.fill();
+  }
+  function drawFence() {
+    ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
+    function post(x, y) {
+      ctx.fillStyle = '#C07A52'; D.ell(ctx, x, y + 6, 13, 9); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#E8B58C'; D.ell(ctx, x, y, 13, 9); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#C98E62'; D.ell(ctx, x, y, 6, 4); ctx.fill();
+    }
+    var x, y;
+    for (x = CAMP.left; x <= CAMP.right; x += 26) post(x, CAMP.top);
+    for (y = CAMP.top + 26; y <= CAMP.bottom; y += 26) post(CAMP.left, y);
+    for (x = CAMP.left + 26; x <= CAMP.right; x += 26) post(x, CAMP.bottom);
+  }
+
+  function drawSteak(x, y, s, cooked, a) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a || 0);
+    ctx.fillStyle = cooked ? '#9A4E2A' : '#F08A8A';
+    ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1.5, s * 0.14);
+    ctx.beginPath();
+    ctx.moveTo(-s, -s * 0.2);
+    ctx.quadraticCurveTo(-s * 0.9, -s * 0.8, -s * 0.1, -s * 0.7);
+    ctx.quadraticCurveTo(s * 0.9, -s * 0.8, s, 0);
+    ctx.quadraticCurveTo(s * 0.8, s * 0.7, 0, s * 0.65);
+    ctx.quadraticCurveTo(-s * 0.9, s * 0.6, -s, -s * 0.2);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = cooked ? '#C9773F' : '#FFFFFF';
+    D.ell(ctx, s * 0.25, -s * 0.1, s * 0.22, s * 0.18); ctx.fill();
+    if (cooked) {
+      ctx.strokeStyle = '#5E2C14'; ctx.lineWidth = s * 0.12;
+      ctx.beginPath(); ctx.moveTo(-s * 0.6, -s * 0.3); ctx.lineTo(-s * 0.1, s * 0.3); ctx.moveTo(-s * 0.2, -s * 0.5); ctx.lineTo(s * 0.3, s * 0.1); ctx.stroke();
+    } else {
+      ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = s * 0.16;
+      ctx.beginPath(); ctx.moveTo(-s * 0.7, -s * 0.1); ctx.quadraticCurveTo(-s * 0.3, s * 0.4, s * 0.4, s * 0.35); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function drawLog(x, y, s) {
+    ctx.strokeStyle = INK; ctx.lineWidth = 2;
+    ctx.fillStyle = '#9C6236';
+    D.rrect(ctx, x - s, y - s * 0.45, s * 2, s * 0.9, s * 0.4); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#E8C08F';
+    D.ell(ctx, x + s * 0.8, y, s * 0.32, s * 0.4); ctx.fill(); ctx.stroke();
+  }
+  function drawItem(type, x, y, s) {
+    if (type === 'wood') drawLog(x, y, s);
+    else drawSteak(x, y, s, type === 'cooked', 0);
+  }
+  /* the stack carried on someone's back */
+  function drawStack(p, x, y) {
+    var show = Math.min(p.n, 14);
+    for (var i = 0; i < show; i++) drawItem(p.type, x - p.face * 4, y - 56 - i * 8, 13);
+  }
+
+  function drawPerson(p, color, opts, clock) {
+    opts = opts || {};
+    var bob = p.walk ? Math.abs(Math.sin(p.walk)) * 4 : 0;
+    var x = p.x, y = p.y - bob;
+    D.shadow(ctx, p.x, p.y + 4, 22, 9);
+    ctx.strokeStyle = INK; ctx.lineWidth = 3;
+    /* boots */
+    var step = p.walk ? Math.sin(p.walk) * 5 : 0;
+    ctx.fillStyle = '#4A3A30';
+    D.ell(ctx, x - 8 + step, p.y, 7, 5); ctx.fill(); ctx.stroke();
+    D.ell(ctx, x + 8 - step, p.y, 7, 5); ctx.fill(); ctx.stroke();
+    /* parka */
+    ctx.fillStyle = color;
+    D.rrect(ctx, x - 18, y - 34, 36, 34, 14); ctx.fill(); ctx.stroke();
+    if (opts.vest) { ctx.fillStyle = '#FFE14D'; ctx.fillRect(x - 17, y - 22, 34, 6); }
+    if (opts.scarf) { ctx.fillStyle = '#FFC93D'; D.rrect(ctx, x - 16, y - 36, 32, 8, 4); ctx.fill(); ctx.stroke(); }
+    /* hood and face */
+    ctx.fillStyle = color;
+    D.ell(ctx, x, y - 46, 20, 19); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    D.ell(ctx, x + p.face * 3, y - 45, 15, 14); ctx.fill();
+    ctx.fillStyle = '#F6CFAE';
+    D.ell(ctx, x + p.face * 4, y - 44, 11, 10); ctx.fill();
+    ctx.fillStyle = INK;
+    D.ell(ctx, x + p.face * 4 - 4, y - 46, 1.8, 2.4); ctx.fill();
+    D.ell(ctx, x + p.face * 4 + 4, y - 46, 1.8, 2.4); ctx.fill();
+    ctx.fillStyle = '#FF9BAF';
+    D.ell(ctx, x + p.face * 4, y - 40, 3, 1.6); ctx.fill();
+    if (opts.cold) {   /* frosty cheeks */
+      ctx.fillStyle = 'rgba(140,200,255,.7)';
+      D.ell(ctx, x + p.face * 4 - 7, y - 41, 3, 2); ctx.fill();
+      D.ell(ctx, x + p.face * 4 + 7, y - 41, 3, 2); ctx.fill();
+    }
+    if (opts.hat === 1) { ctx.fillStyle = '#FFFFFF'; D.ell(ctx, x, y - 66, 6, 6); ctx.fill(); ctx.stroke(); }
+    if (p.n > 0) drawStack(p, x, y);
+  }
+
+  function drawCamperBubble(c, isFront) {
+    var x = c.x, y = c.y - 96;
+    var left = c.want - c.got;
+    ctx.strokeStyle = INK; ctx.lineWidth = 3;
+    ctx.fillStyle = '#FFFFFF';
+    D.ell(ctx, x, y, 24, 22); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x - 6, y + 19); ctx.lineTo(x, y + 30); ctx.lineTo(x + 6, y + 19); ctx.fill();
+    drawSteak(x - 4, y, 11, true, 0);
+    ctx.font = '700 15px Fredoka, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = INK; ctx.fillText(String(left), x + 13, y + 14);
+    /* warmth ring: goes from orange to icy blue */
+    var w = M.clamp(c.warm, 0, 1);
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = w > 0.5 ? '#FF9F3D' : w > 0.25 ? '#8EC9FF' : '#3E8EF0';
+    ctx.beginPath(); ctx.arc(x, y, 30, -Math.PI / 2, -Math.PI / 2 + w * Math.PI * 2); ctx.stroke();
+  }
+
+  function drawFire(f, clock) {
+    var x = f.x, y = f.y;
+    D.shadow(ctx, x, y + 12, 62, 26);
+    ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
+    /* stone ring */
+    ctx.fillStyle = '#3A2A26';
+    D.ell(ctx, x, y + 4, 46, 30); ctx.fill();
+    if (f.fuel > 0) {
+      var g = 0.85 + Math.sin(clock * 12 + x) * 0.15;
+      ctx.fillStyle = '#FF7A1F'; D.ell(ctx, x, y + 2, 38 * g, 22 * g); ctx.fill();
+      ctx.fillStyle = '#FFC93D'; D.ell(ctx, x, y, 22 * g, 13 * g); ctx.fill();
+      for (var k = 0; k < 3; k++) {
+        var fx = x - 18 + k * 18, fh = 16 + Math.sin(clock * 9 + k * 2) * 6;
+        ctx.fillStyle = '#FF9A2E';
+        ctx.beginPath(); ctx.moveTo(fx - 8, y + 2); ctx.quadraticCurveTo(fx, y - fh * 1.6, fx + 8, y + 2); ctx.fill();
+      }
+    } else {
+      ctx.fillStyle = '#5A4A44'; D.ell(ctx, x, y + 2, 34, 18); ctx.fill();
+    }
+    for (var s = 0; s < 12; s++) {
+      var a = s / 12 * Math.PI * 2;
+      ctx.fillStyle = s % 2 ? '#B9B3AE' : '#D6D0CA';
+      D.ell(ctx, x + Math.cos(a) * 50, y + 4 + Math.sin(a) * 32, 13, 10); ctx.fill(); ctx.stroke();
+    }
+    /* spit posts and the meat roasting on it */
+    ctx.fillStyle = '#9C6236';
+    ctx.fillRect(x - 58, y - 34, 7, 36); ctx.strokeRect(x - 58, y - 34, 7, 36);
+    ctx.fillRect(x + 51, y - 34, 7, 36); ctx.strokeRect(x + 51, y - 34, 7, 36);
+    ctx.strokeStyle = '#6B4226'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(x - 56, y - 30); ctx.lineTo(x + 56, y - 30); ctx.stroke();
+    f.roast.forEach(function (t, i) {
+      var px = x - 33 + i * 22;
+      ctx.save(); ctx.globalAlpha = 1;
+      drawSteak(px, y - 30, 12, t > 0.5, Math.PI / 2);
+      ctx.restore();
+    });
+    /* raw waiting on the left, cooked ready on the right */
+    for (var r = 0; r < f.inp; r++) drawSteak(x - 86, y + 30 - r * 7, 12, false, 0.3);
+    if (f.out > 0) {
+      ctx.fillStyle = '#E8C08F'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
+      D.rrect(ctx, x + 66, y + 14, 46, 30, 6); ctx.fill(); ctx.stroke();
+      for (var o = 0; o < f.out; o++) drawSteak(x + 89, y + 26 - o * 7, 12, true, -0.2);
+    }
+    /* wood bar under the fire */
+    var bw = 90, bx = x - bw / 2, by = y + 44;
+    ctx.fillStyle = '#FFFFFF'; D.rrect(ctx, bx, by, bw, 12, 6); ctx.fill();
+    ctx.fillStyle = f.fuel > 30 ? '#FF8A2A' : '#E8243C';
+    if (f.fuel > 0) { D.rrect(ctx, bx, by, bw * f.fuel / 100, 12, 6); ctx.fill(); }
+    ctx.strokeStyle = INK; ctx.lineWidth = 2.5; D.rrect(ctx, bx, by, bw, 12, 6); ctx.stroke();
+    if (f.fuel <= 30 && Math.floor(clock * 3) % 2 === 0) {
+      ctx.fillStyle = '#FFFFFF'; D.ell(ctx, x, y - 74, 24, 20); ctx.fill(); ctx.stroke();
+      drawLog(x, y - 74, 14);
+    }
+  }
+
+  function drawMeatPen(clock) {
+    var x = MEAT.x, y = MEAT.y;
+    ctx.fillStyle = '#B88866';
+    D.rrect(ctx, x - 80, y - 66, 160, 132, 14); ctx.fill();
+    meatSpots.forEach(function (s, i) {
+      if (i < MEAT.n) drawSteak(x + s.x, y + s.y, 15, false, s.a);
+    });
+    /* lattice fence */
+    ctx.strokeStyle = '#E8B04A'; ctx.lineWidth = 4;
+    ctx.strokeRect(x - 80, y - 66, 160, 132);
+    ctx.lineWidth = 2;
+    for (var k = -66; k <= 66; k += 22) {
+      ctx.beginPath(); ctx.moveTo(x + 80, y + k); ctx.lineTo(x + 92, y + k + 12); ctx.stroke();
+    }
+    ctx.fillStyle = INK; ctx.font = '700 18px Fredoka, sans-serif'; ctx.textAlign = 'center';
+    label('Meat', x, y + 92);
+  }
+  function drawWoodPile() {
+    var x = WOOD.x, y = WOOD.y;
+    D.shadow(ctx, x, y + 34, 70, 18);
+    logSpots.forEach(function (s, i) {
+      if (i >= WOOD.n) return;
+      drawLog(x - 44 + s.col * 22 + (s.row % 2) * 11, y + 24 - s.row * 14, 15);
+    });
+    label('Wood', x, y + 70);
+  }
+  function drawTable(t) {
+    var x = t.x, y = t.y;
+    D.shadow(ctx, x, y + 40, 64, 16);
+    ctx.strokeStyle = INK; ctx.lineWidth = 3;
+    ctx.fillStyle = '#B07A47';
+    ctx.fillRect(x - 46, y + 14, 8, 30); ctx.strokeRect(x - 46, y + 14, 8, 30);
+    ctx.fillRect(x + 38, y + 14, 8, 30); ctx.strokeRect(x + 38, y + 14, 8, 30);
+    ctx.fillStyle = '#E8B47C';
+    D.rrect(ctx, x - 56, y - 30, 112, 50, 8); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#C48E5A'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x - 50, y - 12); ctx.lineTo(x + 50, y - 12); ctx.moveTo(x - 50, y + 4); ctx.lineTo(x + 50, y + 4); ctx.stroke();
+    for (var i = 0; i < t.n; i++) drawSteak(x - 36 + (i % 5) * 18, y - 10 - Math.floor(i / 5) * 10, 11, true, 0);
+    /* cash pile */
+    if (t.cash > 0) {
+      var bills = Math.min(10, Math.ceil(t.cash / 5));
+      for (var b = 0; b < bills; b++) {
+        var cx = t.x - 20 + (b % 3) * 20, cy = t.y + 104 - Math.floor(b / 3) * 7;
+        ctx.fillStyle = '#5DC26A'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+        D.rrect(ctx, cx - 14, cy - 8, 28, 16, 3); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#BFF0C3'; D.ell(ctx, cx, cy, 4, 4); ctx.fill();
+      }
+    }
+  }
+  function drawTrash() {
+    var x = TRASH.x, y = TRASH.y;
+    D.shadow(ctx, x, y + 22, 28, 9);
+    ctx.strokeStyle = INK; ctx.lineWidth = 3;
+    ctx.fillStyle = '#7A8C99';
+    D.rrect(ctx, x - 22, y - 26, 44, 48, 8); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#9FB2C0';
+    D.ell(ctx, x, y - 26, 24, 9); ctx.fill(); ctx.stroke();
+    label('Drop', x, y + 46);
+  }
+  function drawHeater(clock) {
+    var x = HEATER.x, y = HEATER.y;
+    D.shadow(ctx, x, y + 26, 30, 10);
+    ctx.strokeStyle = INK; ctx.lineWidth = 3;
+    ctx.fillStyle = '#5A5F6E';
+    D.rrect(ctx, x - 10, y - 40, 20, 64, 6); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#FF7A1F';
+    D.ell(ctx, x, y - 48, 26, 14); ctx.fill(); ctx.stroke();
+    var g = 1 + Math.sin(clock * 6) * 0.1;
+    ctx.globalAlpha = 0.18; ctx.fillStyle = '#FFB347';
+    D.ell(ctx, x, y - 20, 120 * g, 70 * g); ctx.fill(); ctx.globalAlpha = 1;
+  }
+  function drawLodge() {
+    var x = LODGE.x, y = LODGE.y;
+    D.shadow(ctx, x, y + 70, 130, 26);
+    ctx.strokeStyle = INK; ctx.lineWidth = 3.5;
+    ctx.fillStyle = '#A8683C';
+    ctx.fillRect(x - 110, y - 30, 220, 96); ctx.strokeRect(x - 110, y - 30, 220, 96);
+    ctx.strokeStyle = '#7A4626'; ctx.lineWidth = 2;
+    for (var r = -12; r < 66; r += 16) { ctx.beginPath(); ctx.moveTo(x - 108, y + r); ctx.lineTo(x + 108, y + r); ctx.stroke(); }
+    ctx.strokeStyle = INK; ctx.lineWidth = 3.5;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath(); ctx.moveTo(x - 132, y - 24); ctx.lineTo(x, y - 104); ctx.lineTo(x + 132, y - 24); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#6B3E22'; D.rrect(ctx, x - 20, y + 16, 40, 50, 6); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#FFE38A';
+    ctx.fillRect(x - 84, y, 34, 28); ctx.strokeRect(x - 84, y, 34, 28);
+    ctx.fillRect(x + 50, y, 34, 28); ctx.strokeRect(x + 50, y, 34, 28);
+    ctx.fillStyle = '#7A7F8E'; ctx.fillRect(x + 60, y - 100, 22, 44); ctx.strokeRect(x + 60, y - 100, 22, 44);
+  }
+  function drawPad(p, clock) {
+    var paid = S.pads[p.id] || 0, k = paid / p.price;
+    var x = p.x, y = p.y, s = 92;
+    ctx.fillStyle = 'rgba(42,34,56,.72)';
+    D.rrect(ctx, x - s / 2, y - s / 2, s, s, 14); ctx.fill();
+    if (k > 0) {
+      ctx.fillStyle = 'rgba(93,194,106,.85)';
+      D.rrect(ctx, x - s / 2, y + s / 2 - s * k, s, s * k, 14); ctx.fill();
+    }
+    ctx.setLineDash([10, 8]); ctx.lineDashOffset = -clock * 20;
+    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3;
+    D.rrect(ctx, x - s / 2 + 5, y - s / 2 + 5, s - 10, s - 10, 10); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.textAlign = 'center';
+    ctx.font = '700 15px Fredoka, sans-serif'; ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(p.name, x, y - 8);
+    ctx.font = '700 22px Fredoka, sans-serif'; ctx.fillStyle = '#FFE38A';
+    ctx.fillText('$' + (p.price - paid), x, y + 20);
+  }
+  function label(text, x, y) {
+    ctx.font = '700 18px Fredoka, sans-serif'; ctx.textAlign = 'center';
+    ctx.lineWidth = 5; ctx.lineJoin = 'round'; ctx.strokeStyle = '#FFFDF6'; ctx.strokeText(text, x, y);
+    ctx.fillStyle = INK; ctx.fillText(text, x, y);
+  }
+  function drawPuffs() {
+    puffs.forEach(function (p) {
+      if (p.t < 0) return;
+      ctx.globalAlpha = 1 - p.t;
+      ctx.fillStyle = '#FFFFFF';
+      D.ell(ctx, p.x, p.y - p.t * 40, 10 + p.t * 22, 10 + p.t * 22); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+  }
+  function drawCoins() {
+    coins.forEach(function (c) {
+      if (c.t < 0) return;
+      ctx.fillStyle = '#5DC26A'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+      D.rrect(ctx, c.x - 12, c.y - 7, 24, 14, 3); ctx.fill(); ctx.stroke();
+    });
+  }
+  function drawTipArrow(clock) {
+    var t = tipTarget();
+    if (!t || !running) return;
+    var bob = Math.sin(clock * 5) * 8;
+    var ax = t.x, ay = t.y - (t.r || 40) - 50 + bob;
+    ctx.fillStyle = '#FFC93D'; ctx.strokeStyle = INK; ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(ax, ay + 26); ctx.lineTo(ax - 20, ay); ctx.lineTo(ax - 8, ay); ctx.lineTo(ax - 8, ay - 22);
+    ctx.lineTo(ax + 8, ay - 22); ctx.lineTo(ax + 8, ay); ctx.lineTo(ax + 20, ay); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    /* a little pointer at the player's feet when the goal is far away */
+    var d = M.dist(player.x, player.y, t.x, t.y);
+    if (d > 260) {
+      var a = Math.atan2(t.y - player.y, t.x - player.x);
+      var px = player.x + Math.cos(a) * 54, py = player.y + Math.sin(a) * 34;
+      ctx.save(); ctx.translate(px, py); ctx.rotate(a);
+      ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-8, -10); ctx.lineTo(-8, 10); ctx.closePath();
+      ctx.fill(); ctx.stroke(); ctx.restore();
+    }
+  }
+
+  function draw() {
+    var clock = loop ? loop.time : 0;
+    scr.begin();
+    updateCamera();
+    ctx.save();
+    ctx.scale(cam.z, cam.z);
+    ctx.translate(-cam.x, -cam.y);
+
+    drawGround(clock);
+    snowDots.forEach(function (s) {
+      ctx.fillStyle = 'rgba(255,255,255,.55)';
+      D.ell(ctx, s.x, s.y, s.r, s.r); ctx.fill();
+    });
+    drawFence();
+    openPads().forEach(function (p) { drawPad(p, clock); });
+
+    /* everything that stands up gets sorted top to bottom so nearer things cover farther ones */
+    var list = [];
+    list.push({ y: MEAT.y, f: function () { drawMeatPen(clock); } });
+    list.push({ y: WOOD.y, f: drawWoodPile });
+    list.push({ y: TRASH.y, f: drawTrash });
+    FIRES.forEach(function (f) { if (f.built) list.push({ y: f.y, f: function () { drawFire(f, clock); } }); });
+    TABLES.forEach(function (t) {
+      if (!t.built) return;
+      list.push({ y: t.y, f: function () { drawTable(t); } });
+      t.line.forEach(function (c, i) {
+        list.push({ y: c.y + 1, f: function () {
+          drawPerson(c, c.color, { cold: c.warm < 0.3, hat: c.hat }, clock);
+          if (i < 3) drawCamperBubble(c, i === 0);
+        } });
+      });
+    });
+    if (has('heater')) list.push({ y: HEATER.y, f: function () { drawHeater(clock); } });
+    if (has('lodge')) list.push({ y: LODGE.y, f: drawLodge });
+    campers.forEach(function (c) { list.push({ y: c.y, f: function () { drawPerson(c, c.color, { cold: !c.happy, hat: c.hat }, clock); } }); });
+    helpers.forEach(function (h) { list.push({ y: h.y, f: function () { drawPerson(h, h.color, { vest: true }, clock); } }); });
+    list.push({ y: player.y, f: function () { drawPerson(player, '#2FA6B8', { scarf: true }, clock); } });
+    list.sort(function (a, b) { return a.y - b.y; });
+    list.forEach(function (o) { o.f(); });
+
+    rocks.forEach(drawRock);
+    drawPuffs();
+    drawCoins();
+    floats.draw(ctx);
+    drawTipArrow(clock);
+    ctx.restore();
+
+    stick.draw(ctx);
+  }
+
+  /* ================= cards (start, pause, win) ================= */
+  function showStart(returning) {
+    running = false; loop.paused = true;
+    L2.card.show(
+      '<h2>Frost Camp</h2>' +
+      (returning
+        ? '<p>Welcome back! Your camp is waiting, and the campers are hungry.</p>'
+        : '<p>Run a snowy camp kitchen and grow it into a big lodge.</p>' +
+          '<ul class="how"><li>Touch anywhere and drag to walk.</li><li>Walk next to things to pick up or drop off.</li>' +
+          '<li>Meat goes on the fire. Cooked meat goes on the table.</li><li>Keep the fires fed with wood.</li>' +
+          '<li>Spend cash on the dark squares to build.</li></ul>') +
+      '<button class="btn" data-act="play">' + (returning ? 'Keep playing' : 'Play') + '</button><br>' +
+      '<a class="btn alt" href="level2.html">Back to Level II</a>'
+    );
+  }
+  function showPause() {
+    running = false; loop.paused = true; stick.release(); save();
+    ui.restartArmed = false;
+    L2.card.show(
+      '<h2>Paused</h2>' +
+      '<p>Cash: $' + S.money + ' &middot; Built: ' + S.owned.length + ' of ' + BUILDS.length + '</p>' +
+      '<button class="btn" data-act="play">Keep playing</button><br>' +
+      '<button class="btn alt" data-act="sound">' + (L2.sound.on ? 'Sound: on' : 'Sound: off') + '</button>' +
+      '<a class="btn alt" href="level2.html">Back to Level II</a><br>' +
+      '<button class="btn warn" data-act="restart">Start a new camp</button>'
+    );
+  }
+  function showWin() {
+    running = false; loop.paused = true; stick.release();
+    snd.win();
+    L2.card.show(
+      '<h2>Camp complete!</h2>' +
+      '<p>You built the whole camp, from one little fire to a big lodge. Every camper is warm and fed.</p>' +
+      '<p>Campers now pay $8 for each piece. Keep the kitchen running as long as you like.</p>' +
+      '<button class="btn" data-act="play">Keep playing</button>'
+    );
+  }
+  $('card').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act]');
+    if (!b) return;
+    var act = b.getAttribute('data-act');
+    L2.sound.wake();
+    if (act === 'play') {
+      L2.card.hide(); running = true; loop.paused = false; lastTouch = Date.now(); showTip();
+    } else if (act === 'sound') {
+      L2.sound.on = !L2.sound.on; b.textContent = L2.sound.on ? 'Sound: on' : 'Sound: off'; save();
+    } else if (act === 'restart') {
+      if (!ui.restartArmed) { ui.restartArmed = true; b.textContent = 'Tap again to erase this camp'; return; }
+      L2.store.clear(SAVE_KEY);
+      location.reload();
+    }
+  });
+  $('pauseBtn').addEventListener('click', function () { if (running) showPause(); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden && running) showPause(); });
+
+  /* ================= start ================= */
+  var returning = load();
+  applyOwned();
+  var loop = L2.loop(update, draw);
+  L2.playLog('frost-camp', function () { return running; }, function () { return lastTouch; });
+  $('money').textContent = '$' + S.money;
+  showStart(returning);
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  }
+})();
+</script>
+</body>
+</html>
