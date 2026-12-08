@@ -283,19 +283,32 @@ const INT=[0,1,2,4,7,14,30];
 /* ================= STATE ================= */
 const KEY='aurebesh-daily-v1';
 let S=load();
-function blank(){return {v:1,items:{},unlocked:0,streak:0,lastDay:null,freezeDay:null,goal:15,legends:false,installHidden:false,day:{d:null,n:0,met:false},setStart:0,setSize:5,setBest:0,setTries:0};}
+function blank(){return {v:1,items:{},unlocked:0,streak:0,lastDay:null,freezeDay:null,goal:15,legends:false,installHidden:false,day:{d:null,n:0,met:false},setStart:0,setSize:5,setBest:0,setTries:0,setSince:Date.now(),setEarned:false};}
 function load(){
   try{
     const s=JSON.parse(localStorage.getItem(KEY));
     if(s&&s.v===1){
       /* older saves had no sets: start the set at the first card that isn't solid yet */
       if(s.setStart===undefined){let k=ITEMS.findIndex(i=>!s.items[i.id]||s.items[i.id].b<2);s.setStart=k<0?ITEMS.length:k;}
+      /* saves from before the 20 hour hold: treat the current set as already old enough */
+      if(s.setSince===undefined){s.setSince=0;s.setEarned=false;}
       return Object.assign(blank(),s);
     }
   }catch(e){}
   return blank();
 }
 const PASS=0.93; /* must score ABOVE this on first tries to move to the next set */
+const HOLD_MS=20*3600*1000; /* and every set stays at least 20 hours, however well you score */
+function holdUntil(){return S.setSince+HOLD_MS;}
+function whenText(ms){try{return new Date(ms).toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'});}catch(e){return new Date(ms).toString();}}
+/* Move to the next set only when a passing score is banked AND the set is at least 20 hours old. */
+function advanceIfReady(){
+  const set=currentSet();
+  if(!set.length||!S.setEarned||Date.now()<holdUntil())return null;
+  S.setStart+=set.length;S.setBest=0;S.setTries=0;S.setEarned=false;S.setSince=Date.now();
+  checkUnlock();save();
+  return set;
+}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
 
 /* ================= DATES ================= */
@@ -417,6 +430,7 @@ function interleave(setCards,rev){
 }
 function startDaily(){
   dayRec();
+  const moved=advanceIfReady();if(moved)toast('New set unlocked. '+moved.map(i=>i.r).join(' ')+' passed.');
   const cards=buildDaily(S.goal);
   begin(cards,S.day.met?'extra':'daily');
 }
@@ -574,9 +588,14 @@ function finish(){
     S.setTries++;
     if(acc>PASS){
       const passedSet=set.map(i=>i.r).join(' ');
-      S.setStart+=set.length;S.setBest=0;S.setTries=0;checkUnlock();
-      const nxt=currentSet();
-      gate=`<div class="card" style="margin-top:14px;border-color:var(--good)"><b style="color:var(--good)">Set passed: ${esc(passedSet)}</b><div class="sub" style="margin-top:4px">${nxt.length?'Next set: '+nxt.map(i=>esc(i.r)).join(nxt[0].kind==='glyph'?' ':', '):'You have cleared every set. Sessions are all review now.'}</div></div>`;
+      S.setEarned=true;
+      const moved=advanceIfReady();
+      if(moved){
+        const nxt=currentSet();
+        gate=`<div class="card" style="margin-top:14px;border-color:var(--good)"><b style="color:var(--good)">Set passed: ${esc(passedSet)}</b><div class="sub" style="margin-top:4px">${nxt.length?'Next set: '+nxt.map(i=>esc(i.r)).join(nxt[0].kind==='glyph'?' ':', '):'You have cleared every set. Sessions are all review now.'}</div></div>`;
+      }else{
+        gate=`<div class="card" style="margin-top:14px;border-color:var(--good)"><b style="color:var(--good)">Passed: ${esc(passedSet)}</b><div class="sub" style="margin-top:4px">New letters unlock <b>${esc(whenText(holdUntil()))}</b>, once this set is 20 hours old. Extra sessions until then keep it fresh.</div></div>`;
+      }
     }else{
       S.setBest=Math.max(S.setBest,acc);
       gate=`<div class="card" style="margin-top:14px;border-color:var(--bad)"><b style="color:var(--bad)">${pct}%. You need above 93% to move on.</b><div class="sub" style="margin-top:4px">Same set next time: ${set.map(i=>esc(i.r)).join(set[0].kind==='glyph'?' ':', ')}. Best so far ${Math.floor(S.setBest*1000)/10}%.${Q.firstTries===15?' On 15 cards that means 14 right.':''}</div></div>`;
@@ -603,7 +622,7 @@ function quitSession(){
 /* ================= SCREENS ================= */
 function go(id){['home','session','done','chart'].forEach(x=>$(x).classList.toggle('hidden',x!==id));if(id==='home')renderHome();window.scrollTo(0,0);}
 function renderHome(){
-  dayRec();checkUnlock();save();
+  dayRec();const moved=advanceIfReady();if(moved)toast('New set unlocked. '+moved.map(i=>i.r).join(' ')+' passed.');checkUnlock();save();
   const sk=liveStreak();
   $('streak').innerHTML=`<b>${sk}</b> day${sk===1?'':'s'}`;
   $('todayGlyph').textContent=pickGlyph();
@@ -632,7 +651,9 @@ function renderHome(){
   $('segSet').innerHTML=[3,5,8].map(n=>`<button class="${S.setSize===n?'on':''}" onclick="setSetSize(${n})">${n}</button>`).join('');
   const set=currentSet();
   $('setBox').innerHTML=set.length
-    ?`<div class="sub" style="margin-bottom:8px">Current set${S.setTries?` · try ${S.setTries+1}`:''}${S.setBest?` · best ${Math.floor(S.setBest*1000)/10}%`:''}. Score above 93% to unlock the next set.</div>
+    ?`<div class="sub" style="margin-bottom:8px">${S.setEarned
+        ?`<b style="color:var(--good)">Passed ✓</b> New letters unlock <b>${esc(whenText(holdUntil()))}</b>. Practice this set until then.`
+        :`Current set${S.setTries?` · try ${S.setTries+1}`:''}${S.setBest?` · best ${Math.floor(S.setBest*1000)/10}%`:''}. Score above 93% to unlock the next set${Date.now()<holdUntil()?` (no sooner than ${esc(whenText(holdUntil()))})`:''}.`}</div>
       <div class="chips">${set.map(i=>`<div class="chip">${i.kind==='glyph'?`<span class="g">${glyphSpan(i)}</span>`:''}${esc(i.r)}</div>`).join('')}</div>`
     :`<div class="sub">Every set cleared. Sessions are all review now.</div>`;
   $('segLeg').innerHTML=`<button class="${!S.legends?'on':''}" onclick="setLeg(false)">Off</button><button class="${S.legends?'on':''}" onclick="setLeg(true)">On</button>`;
@@ -640,13 +661,13 @@ function renderHome(){
   $('installTip').classList.toggle('hidden',!!(standalone||S.installHidden));
 }
 function setGoal(n){S.goal=n;save();renderHome();if(n===10)toast('Heads up: with 10 cards, above 93% means a perfect 10.');}
-function setSetSize(n){S.setSize=n;S.setBest=0;S.setTries=0;save();renderHome();}
+function setSetSize(n){S.setSize=n;S.setBest=0;S.setTries=0;S.setEarned=false;save();renderHome();}
 function setLeg(v){S.legends=v;save();renderHome();toast(v?'Words will show combo glyphs.':'Words will show one glyph per letter.');}
 function dismissInstall(){S.installHidden=true;save();renderHome();}
 function levelTap(l){
   if(l<=S.unlocked){showChart(l);return;}
   modal(`<b>Skip ahead to level ${LEVELS[l].n}?</b><div class="sub" style="margin:8px 0 14px">Use this if you already know the earlier material. Everything before it stays in your reviews.</div>
-  <div class="row"><button class="big-btn alt" onclick="closeModal()">Cancel</button><button class="big-btn" onclick="S.unlocked=${l};S.setStart=ITEMS.findIndex(i=>i.lvl===${l});S.setBest=0;S.setTries=0;save();closeModal();renderHome();toast('Level ${LEVELS[l].n} unlocked')">Unlock</button></div>`);
+  <div class="row"><button class="big-btn alt" onclick="closeModal()">Cancel</button><button class="big-btn" onclick="S.unlocked=${l};S.setStart=ITEMS.findIndex(i=>i.lvl===${l});S.setBest=0;S.setTries=0;S.setEarned=false;S.setSince=Date.now();save();closeModal();renderHome();toast('Level ${LEVELS[l].n} unlocked')">Unlock</button></div>`);
 }
 function showChart(only){
   const lv=typeof only==='number'?[only]:[0,1].filter(l=>l<=Math.max(1,S.unlocked));
