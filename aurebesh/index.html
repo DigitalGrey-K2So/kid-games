@@ -165,6 +165,7 @@ textarea{width:100%;min-height:90px;background:var(--panel2);color:var(--ink);bo
       <div class="glyph can" id="todayGlyph">A</div>
       <div><div class="t1" id="todayT1"></div><div class="sub" id="todayT2"></div></div>
     </div>
+    <div id="setBox" style="margin-bottom:14px"></div>
     <button class="big-btn" id="startBtn" onclick="startDaily()">Start</button>
     <div class="row" style="margin-top:10px">
       <button class="big-btn alt" style="font-size:16px;padding:14px" onclick="startLookalike()">Lookalikes</button>
@@ -182,7 +183,8 @@ textarea{width:100%;min-height:90px;background:var(--panel2);color:var(--ink);bo
 
   <h2>Settings</h2>
   <div class="card">
-    <div class="set"><div>Cards per day</div><div class="seg" id="segGoal"></div></div>
+    <div class="set"><div>Cards per session</div><div class="seg" id="segGoal"></div></div>
+    <div class="set"><div>Letters per set<div class="sub">How many new ones you drill at a time</div></div><div class="seg" id="segSet"></div></div>
     <div class="set"><div>Combo letters in words<div class="sub">Show CH, SH, TH and the others as one glyph</div></div><div class="seg" id="segLeg"></div></div>
     <div class="set"><button class="link" onclick="showBackup()">Back up or move progress</button></div>
     <div class="set"><button class="link" style="color:var(--bad)" onclick="askReset()">Reset all progress</button></div>
@@ -281,8 +283,19 @@ const INT=[0,1,2,4,7,14,30];
 /* ================= STATE ================= */
 const KEY='aurebesh-daily-v1';
 let S=load();
-function blank(){return {v:1,items:{},unlocked:0,streak:0,lastDay:null,freezeDay:null,goal:15,legends:false,installHidden:false,day:{d:null,n:0,met:false}};}
-function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v===1)return Object.assign(blank(),s);}catch(e){}return blank();}
+function blank(){return {v:1,items:{},unlocked:0,streak:0,lastDay:null,freezeDay:null,goal:15,legends:false,installHidden:false,day:{d:null,n:0,met:false},setStart:0,setSize:5,setBest:0,setTries:0};}
+function load(){
+  try{
+    const s=JSON.parse(localStorage.getItem(KEY));
+    if(s&&s.v===1){
+      /* older saves had no sets: start the set at the first card that isn't solid yet */
+      if(s.setStart===undefined){let k=ITEMS.findIndex(i=>!s.items[i.id]||s.items[i.id].b<2);s.setStart=k<0?ITEMS.length:k;}
+      return Object.assign(blank(),s);
+    }
+  }catch(e){}
+  return blank();
+}
+const PASS=0.93; /* must score ABOVE this on first tries to move to the next set */
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
 
 /* ================= DATES ================= */
@@ -323,13 +336,18 @@ function glyphSpan(item){return `<span class="${item.font}">${esc(item.r)}</span
 function levelInfo(l){
   const its=ITEMS.filter(i=>i.lvl===l);
   const seen=its.filter(i=>st(i.id)).length;
-  const strong=its.filter(i=>(st(i.id)||{}).b>=2).length;
-  return {total:its.length,seen,strong,pct:strong/its.length};
+  const passed=its.filter(i=>ITEMS.indexOf(i)<S.setStart).length;
+  return {total:its.length,seen,passed,pct:passed/its.length};
+}
+/* The current set: the next setSize cards from setStart, never crossing into the next level. */
+function currentSet(){
+  if(S.setStart>=ITEMS.length)return [];
+  const lvl=ITEMS[S.setStart].lvl;
+  return ITEMS.slice(S.setStart,S.setStart+S.setSize).filter(i=>i.lvl===lvl);
 }
 function checkUnlock(){
-  while(S.unlocked<3&&levelInfo(S.unlocked).pct>=0.85){
-    S.unlocked++;toast('Level '+LEVELS[S.unlocked].n+' unlocked: '+LEVELS[S.unlocked].name);
-  }
+  const want=S.setStart>=ITEMS.length?3:ITEMS[S.setStart].lvl;
+  if(want>S.unlocked){S.unlocked=want;toast('Level '+LEVELS[want].n+' unlocked: '+LEVELS[want].name);}
 }
 function liveStreak(){
   if(!S.lastDay)return 0;
@@ -357,36 +375,49 @@ let Q=null; // {mode,queue,pos,total,answered,right,requeued:Set,startedMet}
 function pool(){return ITEMS.filter(i=>i.lvl<=S.unlocked);}
 function isDue(i){const s=st(i.id);return s&&s.due<=today();}
 function buildDaily(n){
-  const p=pool();
-  const due=shuffle(p.filter(isDue)).sort((a,b)=>st(a.id).b-st(b.id).b).slice(0,n);
-  const room=n-due.length;
-  const fresh=p.filter(i=>!st(i.id)).slice(0,Math.min(5,Math.max(room>=3?2:0,room)));
-  let quiz=due.slice();
-  fresh.forEach(i=>quiz.push(i));
-  if(quiz.length<n){
-    const extra=shuffle(p.filter(i=>st(i.id)&&!quiz.includes(i))).sort((a,b)=>st(a.id).b-st(b.id).b);
-    quiz=quiz.concat(extra.slice(0,n-quiz.length));
+  const set=currentSet();
+  const past=ITEMS.slice(0,S.setStart).filter(i=>st(i.id));
+  /* up to 30% of the session is review of sets you already passed, only when due */
+  const revCap=set.length?Math.max(0,Math.min(Math.floor(n*0.3),n-2*set.length)):n;
+  let rev=shuffle(past.filter(isDue)).sort((a,b)=>st(a.id).b-st(b.id).b).slice(0,revCap);
+  if(!set.length&&rev.length<n)rev=rev.concat(shuffle(past.filter(i=>!rev.includes(i))).slice(0,n-rev.length));
+  /* the rest is the current set, each card spread out evenly */
+  const setCards=[];
+  let order=shuffle(set);
+  for(let k=0;setCards.length<n-rev.length&&set.length;k++){
+    if(k>0&&k%set.length===0){const last=order[order.length-1];order=shuffle(set);if(order[0]===last&&order.length>1)order.push(order.shift());}
+    setCards.push(order[k%set.length]);
   }
-  if(quiz.length<n&&fresh.length){let k=0;while(quiz.length<n){quiz.push(fresh[k%fresh.length]);k++;}}
-  return assemble(quiz,fresh);
+  const fresh=set.filter(i=>!st(i.id));
+  return assemble(interleave(setCards,set.length?rev:shuffle(rev)),fresh);
 }
 function assemble(quiz,fresh){
-  // shuffle quiz cards, then put each new item's intro before its first quiz card
-  let cards=shuffle(quiz.map(i=>({item:i,intro:false})));
-  // make sure new items' first quiz is not at the very start
-  fresh.forEach((it,k)=>{
-    const first=cards.findIndex(c=>c.item===it);
-    const at=Math.min(cards.length,k*3);
-    if(first>-1){const [c]=cards.splice(first,1);cards.splice(Math.min(cards.length,at+1),0,c);}
-    const qi=cards.findIndex(c=>c.item===it);
-    cards.splice(qi<0?at:qi,0,{item:it,intro:true});
+  /* keep the given order (already spaced out); show each new card's intro a couple of cards before its first quiz */
+  const cards=quiz.map(i=>({item:i,intro:false}));
+  fresh.forEach(it=>{
+    const first=cards.findIndex(c=>c.item===it&&!c.intro);
+    if(first<0)return;
+    let at=Math.max(0,first-2);
+    while(at<first&&cards[at].intro)at++;
+    cards.splice(at,0,{item:it,intro:true});
   });
   return cards;
 }
+/* spread reviews into the set cards at random spots, never two of the same card in a row */
+function interleave(setCards,rev){
+  const out=setCards.slice();
+  shuffle(rev).forEach(r=>{
+    for(let t=0;t<20;t++){
+      const at=Math.floor(Math.random()*(out.length+1));
+      if(out[at-1]!==r&&out[at]!==r){out.splice(at,0,r);return;}
+    }
+    out.push(r);
+  });
+  return out;
+}
 function startDaily(){
   dayRec();
-  const n=S.day.met?10:Math.max(5,S.goal-S.day.n);
-  const cards=buildDaily(n);
+  const cards=buildDaily(S.goal);
   begin(cards,S.day.met?'extra':'daily');
 }
 function startLookalike(){
@@ -398,7 +429,7 @@ function startLookalike(){
 }
 function begin(cards,mode){
   if(!cards.length){toast('Nothing to practice yet.');return;}
-  Q={mode,queue:cards,pos:0,total:cards.filter(c=>!c.intro).length,answered:0,right:0,requeued:new Set(),wrongIds:new Set()};
+  Q={mode,queue:cards,pos:0,total:cards.filter(c=>!c.intro).length,answered:0,right:0,firstTries:0,firstRight:0,setIds:new Set(currentSet().map(i=>i.id)),requeued:new Set(),wrongIds:new Set()};
   go('session');next();
 }
 
@@ -497,6 +528,8 @@ function grade(ok,typedVal){
   let s=st(id);const wasNew=!s;
   if(!s)s=S.items[id]={b:0,due:t,right:0,wrong:0};
   const dueNow=s.due<=t;
+  /* the pass score counts first tries only: retries of a missed card and peeked answers don't help */
+  if(!CUR.card.retry){Q.firstTries++;if(ok&&!CUR.peeked)Q.firstRight++;}
   if(ok){
     s.right++;Q.right++;
     if(wasNew){s.b=1;s.due=addDays(t,1);}
@@ -504,11 +537,11 @@ function grade(ok,typedVal){
     else if(dueNow&&!CUR.peeked&&!Q.wrongIds.has(id)){s.b=Math.min(6,s.b+1);s.due=addDays(t,INT[s.b]);}
   }else{
     s.wrong++;s.b=s.b>=3?1:0;s.due=addDays(t,1);Q.wrongIds.add(id);buzz();
-    if(!Q.requeued.has(id)){Q.requeued.add(id);const at=Math.min(Q.queue.length,Q.pos+3);Q.queue.splice(at,0,{item:it,intro:false,look:CUR.card.look});Q.total++;}
+    if(!Q.requeued.has(id)){Q.requeued.add(id);const at=Math.min(Q.queue.length,Q.pos+3);Q.queue.splice(at,0,{item:it,intro:false,look:CUR.card.look,retry:true});Q.total++;}
   }
   Q.answered++;
   if(Q.mode==='daily'){dayRec().n++;}
-  checkUnlock();save();
+  save();
   $('progBar').style.width=(100*Q.answered/Math.max(1,Q.total))+'%';
   showFb(ok,it);
 }
@@ -531,17 +564,34 @@ function hideFb(){clearTimeout(CUR&&CUR.auto);$('fb').classList.remove('on');}
 function finish(){
   let note='';
   const rec=dayRec();
-  if(Q.mode==='daily'&&!rec.met&&rec.n>=Math.min(S.goal,Q.total)){rec.met=true;note=bumpStreak();}
+  if(Q.mode==='daily'&&!rec.met&&rec.n>=S.goal){rec.met=true;note=bumpStreak();}
+  const acc=Q.firstTries?Q.firstRight/Q.firstTries:0;
+  const pct=Math.floor(acc*1000)/10;
+  const set=currentSet();
+  /* gate: a normal session that drilled the current set moves you on only above 93% */
+  let gate='';
+  if(Q.mode!=='look'&&set.length&&set.every(i=>Q.setIds.has(i.id))){
+    S.setTries++;
+    if(acc>PASS){
+      const passedSet=set.map(i=>i.r).join(' ');
+      S.setStart+=set.length;S.setBest=0;S.setTries=0;checkUnlock();
+      const nxt=currentSet();
+      gate=`<div class="card" style="margin-top:14px;border-color:var(--good)"><b style="color:var(--good)">Set passed: ${esc(passedSet)}</b><div class="sub" style="margin-top:4px">${nxt.length?'Next set: '+nxt.map(i=>esc(i.r)).join(nxt[0].kind==='glyph'?' ':', '):'You have cleared every set. Sessions are all review now.'}</div></div>`;
+    }else{
+      S.setBest=Math.max(S.setBest,acc);
+      gate=`<div class="card" style="margin-top:14px;border-color:var(--bad)"><b style="color:var(--bad)">${pct}%. You need above 93% to move on.</b><div class="sub" style="margin-top:4px">Same set next time: ${set.map(i=>esc(i.r)).join(set[0].kind==='glyph'?' ':', ')}. Best so far ${Math.floor(S.setBest*1000)/10}%.${Q.firstTries===15?' On 15 cards that means 14 right.':''}</div></div>`;
+    }
+  }
   save();
-  const pct=Q.answered?Math.round(100*Q.right/Q.answered):0;
   const d=$('done');
-  const title=Q.mode==='daily'?(rec.met?'Done for today':'Nice work'):Q.mode==='look'?'Lookalikes done':'Extra practice done';
+  const title=Q.mode==='look'?'Lookalikes done':(rec.met&&Q.mode==='daily'?'Done for today':'Session done');
   d.innerHTML=`<div class="done"><div class="glyph can">${pickGlyph()}</div><h1>${title}</h1>
-    <div class="sub">${rec.met&&Q.mode==='daily'?'That counts for today. Come back tomorrow.':'Anything you missed will come back soon.'}</div>
+    <div class="sub">${rec.met&&Q.mode==='daily'?'That counts for today.':'Anything you missed will come back soon.'}</div>
+    ${gate}
     ${note?`<div class="card" style="margin-top:14px">${esc(note)}</div>`:''}
-    <div class="stats3"><div><b>${liveStreak()}</b>day streak</div><div><b>${Q.answered}</b>cards</div><div><b>${pct}%</b>right</div></div>
-    <button class="big-btn" onclick="go('home')">Home</button>
-    <button class="big-btn alt" style="margin-top:12px" onclick="startDaily()">10 more cards</button></div>`;
+    <div class="stats3"><div><b>${liveStreak()}</b>day streak</div><div><b>${Q.firstTries}</b>cards</div><div><b>${pct}%</b>first try</div></div>
+    <button class="big-btn" onclick="startDaily()">${gate.includes('need above')?'Try this set again':'Keep going'}</button>
+    <button class="big-btn alt" style="margin-top:12px" onclick="go('home')">Home</button></div>`;
   Q=null;go('done');
 }
 function pickGlyph(){const l=ITEMS.filter(i=>i.lvl===0);return l[Math.floor(Math.random()*l.length)].r;}
@@ -561,7 +611,7 @@ function renderHome(){
   if(S.day.met){
     $('todayT1').textContent='Done for today ✓';
     $('todayT2').textContent=dueCount?`${dueCount} card${dueCount===1?'':'s'} still due if you want more`:'Come back tomorrow, or keep going.';
-    $('startBtn').textContent='Practice 10 more';
+    $('startBtn').textContent='Another session';
   }else{
     const left=Math.max(0,S.goal-S.day.n);
     $('todayT1').textContent=S.day.n?`${left} cards left today`:`Today: ${S.goal} cards, about 5 minutes`;
@@ -572,24 +622,31 @@ function renderHome(){
     const inf=levelInfo(l);const locked=l>S.unlocked;
     return `<button class="lvl ${l===S.unlocked?'cur':''} ${locked?'locked':''}" onclick="levelTap(${l})">
       <div class="num">${L.n}</div><div class="info"><div class="name">${L.name}${locked?' 🔒':''}</div>
-      <div class="sub">${locked?L.desc:`${inf.strong} of ${inf.total} solid · ${inf.seen} seen`}</div>
+      <div class="sub">${locked?L.desc:`${inf.passed} of ${inf.total} passed`}</div>
       <div class="bar"><i style="width:${Math.round(100*inf.pct)}%"></i></div></div></button>`;
   }).join('');
   const weak=ITEMS.filter(i=>st(i.id)&&st(i.id).wrong>0).sort((a,b)=>(st(b.id).wrong-st(b.id).right*.3)-(st(a.id).wrong-st(a.id).right*.3)).slice(0,8);
   $('weakWrap').classList.toggle('hidden',!weak.length);
   $('weak').innerHTML=weak.map(i=>`<div class="chip">${i.kind==='glyph'?`<span class="g">${glyphSpan(i)}</span>`:''}${esc(i.r)}</div>`).join('');
   $('segGoal').innerHTML=[10,15,20].map(n=>`<button class="${S.goal===n?'on':''}" onclick="setGoal(${n})">${n}</button>`).join('');
+  $('segSet').innerHTML=[3,5,8].map(n=>`<button class="${S.setSize===n?'on':''}" onclick="setSetSize(${n})">${n}</button>`).join('');
+  const set=currentSet();
+  $('setBox').innerHTML=set.length
+    ?`<div class="sub" style="margin-bottom:8px">Current set${S.setTries?` · try ${S.setTries+1}`:''}${S.setBest?` · best ${Math.floor(S.setBest*1000)/10}%`:''}. Score above 93% to unlock the next set.</div>
+      <div class="chips">${set.map(i=>`<div class="chip">${i.kind==='glyph'?`<span class="g">${glyphSpan(i)}</span>`:''}${esc(i.r)}</div>`).join('')}</div>`
+    :`<div class="sub">Every set cleared. Sessions are all review now.</div>`;
   $('segLeg').innerHTML=`<button class="${!S.legends?'on':''}" onclick="setLeg(false)">Off</button><button class="${S.legends?'on':''}" onclick="setLeg(true)">On</button>`;
   const standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;
   $('installTip').classList.toggle('hidden',!!(standalone||S.installHidden));
 }
-function setGoal(n){S.goal=n;save();renderHome();}
+function setGoal(n){S.goal=n;save();renderHome();if(n===10)toast('Heads up: with 10 cards, above 93% means a perfect 10.');}
+function setSetSize(n){S.setSize=n;S.setBest=0;S.setTries=0;save();renderHome();}
 function setLeg(v){S.legends=v;save();renderHome();toast(v?'Words will show combo glyphs.':'Words will show one glyph per letter.');}
 function dismissInstall(){S.installHidden=true;save();renderHome();}
 function levelTap(l){
   if(l<=S.unlocked){showChart(l);return;}
   modal(`<b>Skip ahead to level ${LEVELS[l].n}?</b><div class="sub" style="margin:8px 0 14px">Use this if you already know the earlier material. Everything before it stays in your reviews.</div>
-  <div class="row"><button class="big-btn alt" onclick="closeModal()">Cancel</button><button class="big-btn" onclick="S.unlocked=${l};save();closeModal();renderHome();toast('Level ${LEVELS[l].n} unlocked')">Unlock</button></div>`);
+  <div class="row"><button class="big-btn alt" onclick="closeModal()">Cancel</button><button class="big-btn" onclick="S.unlocked=${l};S.setStart=ITEMS.findIndex(i=>i.lvl===${l});S.setBest=0;S.setTries=0;save();closeModal();renderHome();toast('Level ${LEVELS[l].n} unlocked')">Unlock</button></div>`);
 }
 function showChart(only){
   const lv=typeof only==='number'?[only]:[0,1].filter(l=>l<=Math.max(1,S.unlocked));
