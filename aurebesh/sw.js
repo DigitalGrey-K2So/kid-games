@@ -1,5 +1,5 @@
 /* Offline support for Aurebesh Daily. Bump VERSION whenever any file here changes so phones pick up the new copy. */
-var VERSION = 'aurebesh-v2';
+var VERSION = 'aurebesh-v3';
 var FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
   'fonts/AurebeshAF-Canon.otf', 'fonts/AurebeshAF-Legends.otf'];
 
