@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Snow Squad</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#BFDDF5">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+<style>
+/* Snow Squad: a crowd runner. Your snowball squad runs up a snowy road.
+   Slide left and right to pick math gates that grow the squad, throw
+   snowballs at a grumpy snowman army, and melt the Snow Giant at the end.
+   One file, two modes:
+     snow-squad.html        kid mode (main page): + and x only, small numbers
+     snow-squad.html?l2=1   Level II mode: minus and divide gates, big numbers, tougher bosses */
+:root{
+  --ink:#2A2238;
+  --paper:#FFFDF6;
+  --sky:#BFDDF5;
+  --gold:#FFC93D;
+  --good:#3DBE6B;
+  --bad:#E8455A;
+  --font-display:'Fredoka','Arial Rounded MT Bold','Trebuchet MS',sans-serif;
+  --font-body:'Nunito','Avenir Next','Segoe UI',sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{
+  background:var(--sky);color:var(--ink);font-family:var(--font-body);font-weight:700;
+  overflow:hidden;overscroll-behavior:none;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+#bar{
+  display:flex;align-items:center;gap:10px;
+  padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
+  background:var(--sky);border-bottom:4px solid var(--ink);z-index:2;
+}
+#bar h1{margin:0;font-family:var(--font-display);font-size:clamp(20px,3.6vw,30px);text-shadow:3px 3px 0 var(--paper);white-space:nowrap}
+#prog{flex:1;height:22px;background:var(--paper);border:4px solid var(--ink);border-radius:14px;overflow:hidden;min-width:60px}
+#progFill{height:100%;width:0;background:linear-gradient(90deg,#8FD3FF,#4C8DF0)}
+.pill{
+  font-family:var(--font-display);font-weight:700;font-size:20px;white-space:nowrap;
+  background:var(--paper);border:4px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);padding:4px 12px;
+}
+.iconBtn{
+  width:50px;height:50px;display:grid;place-items:center;background:var(--paper);flex:0 0 auto;
+  border:4px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);cursor:pointer;padding:0;
+}
+.iconBtn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.iconBtn svg{width:26px;height:26px}
+#stage{position:relative;flex:1;min-height:0}
+#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#math{
+  position:absolute;left:50%;top:14%;transform:translate(-50%,-10px) scale(.9);opacity:0;pointer-events:none;
+  font-family:var(--font-display);font-weight:700;font-size:clamp(34px,7vw,60px);white-space:nowrap;
+  background:var(--paper);border:5px solid var(--ink);border-radius:24px;box-shadow:0 6px 0 var(--ink);padding:6px 24px;
+  transition:opacity .15s,transform .15s;
+}
+#math.show{opacity:1;transform:translate(-50%,0) scale(1)}
+#math.bad{background:#FFD3D8}
+#hint{
+  position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  font-family:var(--font-display);font-weight:600;font-size:clamp(17px,2.6vw,22px);white-space:nowrap;
+  background:var(--paper);border:4px solid var(--ink);border-radius:18px;box-shadow:0 5px 0 var(--ink);padding:8px 18px;pointer-events:none;
+}
+#hint[hidden]{display:none}
+#cardWrap{position:absolute;inset:0;display:grid;place-items:center;background:rgba(42,34,56,.45);z-index:5;padding:16px}
+#cardWrap[hidden]{display:none}
+#card{
+  width:min(540px,100%);max-height:100%;overflow:auto;text-align:center;background:var(--paper);
+  border:5px solid var(--ink);border-radius:28px;box-shadow:0 8px 0 var(--ink);padding:22px 20px 24px;
+}
+#card h2{font-family:var(--font-display);font-size:clamp(28px,5vw,40px);margin:0 0 8px}
+#card p{font-size:18px;line-height:1.4;margin:0 0 14px}
+#card .stars{font-size:46px;letter-spacing:6px;color:var(--gold);-webkit-text-stroke:2px var(--ink);margin:0 0 6px}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:150px;margin:6px;
+  font-family:var(--font-display);font-weight:700;font-size:24px;color:var(--ink);
+  background:var(--gold);border:4px solid var(--ink);border-radius:20px;box-shadow:0 5px 0 var(--ink);
+  padding:12px 22px;cursor:pointer;text-decoration:none;
+}
+.btn.alt{background:var(--paper);font-size:20px;min-width:0}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+.levels{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:4px 0 12px}
+.levels button{
+  width:58px;height:62px;font-family:var(--font-display);font-weight:700;font-size:22px;color:var(--ink);
+  background:#E2F1FC;border:4px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);cursor:pointer;padding:0;line-height:1;
+}
+.levels button small{display:block;font-size:11px;color:#C9930A;margin-top:3px}
+.levels button.on{background:var(--gold)}
+.levels button:disabled{opacity:.35;cursor:default}
+.seg{display:inline-flex;border:4px solid var(--ink);border-radius:18px;overflow:hidden;margin:2px 0 12px}
+.seg button{font-family:var(--font-display);font-weight:600;font-size:18px;color:var(--ink);background:var(--paper);border:0;padding:8px 14px;cursor:pointer}
+.seg button+button{border-left:3px solid var(--ink)}
+.seg button[aria-pressed="true"]{background:#8FD3FF}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="bar">
+    <a id="homeBtn" class="iconBtn" href="index.html" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.5L12 4l8.5 7.5" fill="none" stroke="#2A2238" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 10v9.5h4.5v-5h3v5H18V10" fill="none" stroke="#2A2238" stroke-width="2.6" stroke-linejoin="round"/></svg></a>
+    <h1>Snow Squad</h1>
+    <div id="prog" aria-hidden="true"><div id="progFill"></div></div>
+    <div class="pill" id="lvl">Level 1</div>
+    <button id="pauseBtn" class="iconBtn" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5" fill="#2A2238"/><rect x="14" y="5" width="4" height="14" rx="1.5" fill="#2A2238"/></svg></button>
+  </div>
+  <div id="stage">
+    <canvas id="game" aria-label="Snow Squad. Slide your finger left and right to steer the squad."></canvas>
+    <div id="math" role="status" aria-live="polite"></div>
+    <div id="hint" hidden>Slide left and right to pick a gate!</div>
+    <div id="cardWrap" hidden><div id="card" role="dialog" aria-modal="true"></div></div>
+  </div>
+</div>
+
+<script src="lv2kit.js"></script>
+<script src="kidkit.js"></script>
+<script>
+(function () {
+  'use strict';
+  var M = L2.math, D = L2.draw, INK = D.INK;
+  var $ = function (id) { return document.getElementById(id); };
+  var KG = window.KG || { init: function () {}, hard: function () { return false; }, boost: function () { return 1; }, error: function () {}, banner: function () {}, speak: function () {} };
+
+  /* ================= mode ================= */
+  var HARD = /[?&]l2\b/.test(location.search);
+  var SAVE_KEY = HARD ? 'snowSquad2' : 'snowSquad';
+  var LEVEL_COUNT = HARD ? 10 : 8;
+  var HOME = HARD ? 'level2.html' : 'index.html';
+  $('homeBtn').href = HOME;
+  if (HARD) { document.title = 'Snow Squad II'; document.querySelector('#bar h1').textContent = 'Snow Squad II'; }
+
+  var S = L2.store.load(SAVE_KEY, null) || {};
+  S.best = S.best || 0;          /* highest level beaten */
+  S.stars = S.stars || [];
+  S.speed = S.speed || 'medium';
+  if (typeof S.sound === 'boolean') L2.sound.on = S.sound;
+  function save() { L2.store.save(SAVE_KEY, { best: S.best, stars: S.stars, speed: S.speed, sound: L2.sound.on }); }
+
+  /* ================= seeded random, so each level is the same every time ================= */
+  function seeded(n) {
+    var a = n >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /* ================= building a level ================= */
+  /* The road runs forward along z. x goes from -5 (left edge) to 5 (right edge). */
+  var ROAD = 5;
+  var level = 1;
+  var squad, gates, crowds, blocks, boss, balls, trees, poofs, zEnd, peak, state, shotBudget, hurtTimer;
+  var floats = L2.floats();
+
+  function gatePair(r, n, est) {
+    function plus(lo, hi) { return { op: '+', v: Math.floor(lo + r() * (hi - lo + 1)) }; }
+    var L, R;
+    if (!HARD) {
+      var roll = r();
+      if (n <= 2 || roll < 0.45) {
+        L = plus(1, 2 + n); R = plus(1, 2 + n);
+        while (R.v === L.v) R = plus(1, 3 + n);
+      } else if (roll < 0.8 || n < 4) {
+        L = plus(2, 3 + n); R = { op: 'x', v: 2 };
+      } else {
+        L = { op: 'x', v: 2 }; R = { op: 'x', v: 3 };
+      }
+    } else {
+      /* tricky gates only once the squad is big enough that a bad pick hurts but doesn't end the run */
+      var k = est < 6 ? 2 : est < 16 ? Math.floor(r() * 3) : Math.floor(r() * (n < 3 ? 4 : 5));
+      /* Level II gate numbers grow with the squad, so the choice still matters at any size */
+      var big = Math.max(5, Math.round(est * (0.5 + r() * 0.4)));
+      if (k === 0) { L = plus(big, Math.round(big * 1.5)); R = { op: '-', v: Math.floor(big * (0.6 + r() * 0.6)) }; }
+      else if (k === 1) { L = { op: 'x', v: 2 }; R = { op: '÷', v: 2 }; }
+      else if (k === 2) { L = plus(Math.round(big * 0.6), Math.round(big * 1.4)); R = { op: 'x', v: 2 }; }
+      else if (k === 3) { L = { op: 'x', v: n >= 5 ? 3 : 2 }; R = { op: '-', v: big }; }
+      else { L = { op: '-', v: Math.floor(big * 0.7) }; R = { op: '÷', v: 2 }; }   /* both bad: pick the less bad one */
+    }
+    if (r() < 0.5) { var t = L; L = R; R = t; }
+    /* shooting a plus or minus gate raises it, but only so far */
+    [L, R].forEach(function (g) { g.hits = 0; g.top = HARD ? g.v + Math.max(3, Math.round(Math.abs(g.v) * 0.5)) : Math.min(9, g.v + 4); });
+    return [L, R];
+  }
+
+  function buildLevel(n) {
+    var r = seeded(n * 7919 + (HARD ? 31337 : 0));
+    gates = []; crowds = []; blocks = []; balls = []; trees = []; poofs = [];
+    squad = { x: 0, z: 0, n: 1, show: 1, hurt: 0 };
+    peak = 1; shotBudget = 0; hurtTimer = 0;
+    var z = 26;
+    var segs = 5 + n + (HARD ? 2 : 0);
+    var crowdIndex = 0;
+    var est = 1;   /* how big a squad that picks well should be at this point */
+    function best(side, v) { return side.op === '+' ? v + side.v : side.op === 'x' ? v * side.v : side.op === '-' ? v - side.v : Math.floor(v / side.v); }
+    var pattern = ['gate', 'crowd', 'gate', 'block', 'gate', 'crowd', 'gate', 'crowd', 'block', 'gate', 'crowd', 'gate', 'crowd', 'gate', 'block', 'crowd', 'gate', 'crowd'];
+    for (var i = 0; i < segs; i++) {
+      var kind = pattern[i % pattern.length];
+      if (kind === 'gate') {
+        var pair = gatePair(r, n, est);
+        gates.push({ z: z, sides: pair, done: false });
+        est = Math.max(1, Math.max(best(pair[0], est), best(pair[1], est)));
+        z += 20;
+      } else if (kind === 'crowd') {
+        var list = [], count, weight = 1;
+        if (HARD) {
+          /* Level II crowds are as big as a good squad, so a bad pick really hurts.
+             Past 50 snowmen, each snowman counts for more (tougher and hits harder). */
+          var army = Math.max(6, Math.round(est * Math.min(0.75, 0.35 + n * 0.025 + crowdIndex * 0.03)));
+          count = Math.min(50, army);
+          weight = army / count;
+        } else {
+          count = Math.round((3 + n + crowdIndex * 2) * KG.boost());
+        }
+        for (var c = 0; c < count; c++) {
+          var hp = HARD ? Math.ceil(weight * 5) : 1;
+          list.push({ x: -4 + r() * 8, z: z + r() * (1.5 + count * 0.07), hp: hp, cost: Math.ceil(weight), big: weight >= 3, bob: r() * 6.28, hit: 0 });
+        }
+        if (HARD) est = Math.max(1, Math.round(est - army * 0.25));
+        crowds = crowds.concat(list);
+        crowdIndex++;
+        z += 18 + count * 0.07;
+      } else {
+        var side = r() < 0.5 ? -1 : 1;
+        var hp = HARD ? Math.max(30, Math.round(est * 4)) : 6 + n * 3;
+        var gift = HARD ? Math.max(5, Math.round(est * 0.25)) : 3;
+        blocks.push({ z: z, side: side, hp: hp, max: hp, gift: gift, shake: 0 });
+        if (HARD) est += Math.round(gift * 0.5);
+        z += 18;
+      }
+    }
+    zEnd = z + 10;
+    boss = {
+      z: zEnd + 24, x: 0,
+      hp: HARD ? Math.max(150, Math.round(est * (9 + n * 0.6))) : 40 + n * 30,
+      speed: (HARD ? 1.5 + n * 0.1 : 1.1) * KG.boost(),
+      hit: 0, alive: true, stomp: 0
+    };
+    boss.max = boss.hp;
+    boss.punch = HARD ? Math.max(2, Math.ceil(est * 0.06)) : 1;
+    for (var tz = -10; tz < zEnd + 60; tz += 3 + r() * 4) {
+      trees.push({ x: (r() < 0.5 ? -1 : 1) * (6.4 + r() * 5), z: tz, s: 0.8 + r() * 0.6 });
+    }
+    state = 'run';
+    $('lvl').textContent = 'Level ' + n;
+  }
+
+  /* ================= squad formation ================= */
+  /* Squad members stand in a tight sunflower pattern around the middle. */
+  var FORM = [];
+  for (var fi = 0; fi < 120; fi++) {
+    var fr = 0.3 * Math.sqrt(fi), fa = fi * 2.39996;
+    FORM.push({ x: Math.cos(fa) * fr, z: Math.sin(fa) * fr * 0.7, c: ['#4C8DF0', '#2FB5C9', '#8B6BE8', '#E8456B', '#3DB37A', '#F2A33A'][fi % 6] });
+  }
+  function shown() { return Math.min(squad.n, 80); }
+  function squadRadius() { return 0.3 * Math.sqrt(shown()) + 0.35; }
+
+  /* ================= speed ================= */
+  function runSpeed() {
+    if (HARD) return 10;
+    return { slow: 5.5, medium: 7.5, fast: 9.5 }[S.speed] || 7.5;
+  }
+
+  /* ================= sounds ================= */
+  var lastThrow = 0;
+  var snd = {
+    toss: function () { if (loop.time - lastThrow < 0.09) return; lastThrow = loop.time; L2.sound.tone(900 + Math.random() * 200, 0.04, 'triangle', 0.025, 0, 600); },
+    poof: function () { L2.sound.tone(500, 0.08, 'sine', 0.05, 0, 250); },
+    good: function () { L2.sound.tune([660, 880, 1100], 0.07, 'triangle', 0.09); },
+    bad: function () { L2.sound.tone(320, 0.3, 'sawtooth', 0.05, 0, 160); },
+    crack: function () { L2.sound.tone(200, 0.15, 'square', 0.05, 0, 90); L2.sound.tone(1200, 0.1, 'triangle', 0.05, 0.05); },
+    ouch: function () { L2.sound.tone(240, 0.12, 'sine', 0.06, 0, 140); },
+    win: function () { L2.sound.tune([523, 659, 784, 1047, 1319], 0.11, 'triangle', 0.12); },
+    lose: function () { L2.sound.tune([440, 392, 330, 262], 0.16, 'sine', 0.1); }
+  };
+
+  /* ================= steering ================= */
+  /* Slide a finger left and right anywhere. The squad follows the finger,
+     so it feels like you are dragging them. Arrow keys work too. */
+  var drag = null, keys = {};
+  var cv = $('game');
+  cv.addEventListener('pointerdown', function (e) {
+    L2.sound.wake();
+    drag = { id: e.pointerId, px: e.clientX, sx: squad ? squad.x : 0 };
+    try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+    $('hint').hidden = true;
+    e.preventDefault();
+  });
+  cv.addEventListener('pointermove', function (e) {
+    if (!drag || e.pointerId !== drag.id || !squad) return;
+    var perUnit = view.unit * view.squadScale;
+    squad.x = drag.sx + (e.clientX - drag.px) / perUnit * 1.15;
+    e.preventDefault();
+  });
+  function endDrag(e) { if (drag && e.pointerId === drag.id) drag = null; }
+  cv.addEventListener('pointerup', endDrag);
+  cv.addEventListener('pointercancel', endDrag);
+  window.addEventListener('keydown', function (e) { keys[e.key] = true; });
+  window.addEventListener('keyup', function (e) { keys[e.key] = false; });
+
+  /* ================= math banner ================= */
+  var mathTimer = null;
+  function showMath(text, bad) {
+    var el = $('math');
+    el.textContent = text;
+    el.classList.toggle('bad', !!bad);
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    clearTimeout(mathTimer);
+    mathTimer = setTimeout(function () { el.classList.remove('show'); }, 1300);
+  }
+
+  /* ================= update ================= */
+  var SQUAD_AHEAD = 6;   /* how far in front of the camera the squad stands */
+
+  function update(dt) {
+    if (state === 'won' || state === 'lost') {   /* let the snow puffs finish */
+      poofs.forEach(function (p) { p.t += dt * 2.2; });
+      poofs = poofs.filter(function (p) { return p.t < 1; });
+      floats.update(dt);
+      return;
+    }
+    if (state !== 'run' && state !== 'boss') return;
+    var sp = runSpeed();
+
+    /* steering */
+    if (keys.ArrowLeft) squad.x -= 7 * dt;
+    if (keys.ArrowRight) squad.x += 7 * dt;
+    var lim = ROAD - 0.4 - squadRadius() * 0.6;
+    squad.x = M.clamp(squad.x, -lim, lim);
+
+    /* run forward until the end of the road */
+    if (state === 'run') {
+      var before = squad.z;
+      squad.z = Math.min(zEnd, squad.z + sp * dt);
+      passGates(before, squad.z);
+      if (squad.z >= zEnd) { state = 'boss'; }
+    }
+    squad.show = M.approach(squad.show, squad.n, Math.max(1, Math.abs(squad.n - squad.show)) * dt * 6);
+
+    throwSnowballs(dt);
+    moveSnowballs(dt);
+    updateCrowds(dt);
+    updateBlocks(dt);
+    updateBoss(dt);
+
+    poofs.forEach(function (p) { p.t += dt * 2.2; });
+    poofs = poofs.filter(function (p) { return p.t < 1; });
+    floats.update(dt);
+    squad.hurt = Math.max(0, squad.hurt - dt * 3);
+
+    if (squad.n <= 0 && state !== 'lost') loseLevel();
+    $('progFill').style.width = Math.min(100, squad.z / zEnd * 100) + '%';
+  }
+
+  function passGates(z0, z1) {
+    gates.forEach(function (g) {
+      if (g.done || g.z > z1 || g.z <= z0 - 0.001) return;
+      g.done = true;
+      $('hint').hidden = true;
+      var side = squad.x < 0 ? 0 : 1;
+      var gt = g.sides[side];
+      var old = squad.n, now;
+      if (gt.op === '+') now = old + gt.v;
+      else if (gt.op === 'x') now = old * gt.v;
+      else if (gt.op === '-') now = old - gt.v;
+      else now = Math.floor(old / gt.v);
+      now = Math.min(HARD ? 9999 : 300, now);
+      var sign = gt.op === 'x' ? '×' : gt.op === '-' ? '−' : gt.op;
+      var bad = now < old;
+      showMath(old + ' ' + sign + ' ' + gt.v + ' = ' + Math.max(0, now), bad);
+      squad.n = Math.max(0, now);
+      peak = Math.max(peak, squad.n);
+      if (bad) { snd.bad(); squad.hurt = 1; } else snd.good();
+      for (var i = 0; i < 8; i++) poofs.push({ x: (side ? 2.4 : -2.4) + M.rnd(-1.5, 1.5), z: g.z, y: M.rnd(0.5, 2), t: -i * 0.03, c: bad ? '#FF9AA8' : '#FFF3A0' });
+    });
+  }
+
+  function throwSnowballs(dt) {
+    var n = Math.max(0, squad.n);
+    if (n <= 0) return;
+    var rate = n * (HARD ? 2.2 : 2.4);              /* snowballs per second if every member throws */
+    var dmg = Math.max(1, Math.ceil(rate / 55));      /* big squads throw fewer, harder snowballs so the screen stays readable */
+    shotBudget += rate / dmg * dt;
+    var cnt = shown();
+    while (shotBudget >= 1) {
+      shotBudget -= 1;
+      if (balls.length > 260) continue;
+      var f = FORM[Math.floor(Math.random() * cnt)];
+      balls.push({ x: squad.x + f.x, z: squad.z + f.z + 0.3, h: 0.7, dmg: dmg, life: 0 });
+      snd.toss();
+    }
+  }
+
+  function moveSnowballs(dt) {
+    var BALL_SPEED = 30, RANGE = 34;
+    for (var i = balls.length - 1; i >= 0; i--) {
+      var b = balls[i];
+      var z0 = b.z;
+      b.z += BALL_SPEED * dt;
+      b.life += dt;
+      var gone = b.z - squad.z > RANGE;
+
+      /* gates soak up snowballs; plus and minus gates go up when hit */
+      if (!gone) {
+        for (var g = 0; g < gates.length; g++) {
+          var gate = gates[g];
+          if (gate.done || gate.z < z0 || gate.z > b.z) continue;
+          var gt = gate.sides[b.x < 0 ? 0 : 1];
+          if (gt.op === '+' || gt.op === '-') {
+            gt.hits++;
+            if (gt.hits >= 3) {
+              gt.hits = 0;
+              if (gt.op === '+') { if (gt.v < gt.top) gt.v++; }
+              else { gt.v--; if (gt.v <= 0) { gt.op = '+'; gt.v = 1; gt.top = 3; } }
+            }
+          }
+          gone = true; break;
+        }
+      }
+      /* ice walls */
+      if (!gone) {
+        for (var k = 0; k < blocks.length; k++) {
+          var bl = blocks[k];
+          if (bl.hp <= 0 || bl.z < z0 || bl.z > b.z + 0.4) continue;
+          if (b.x * bl.side < 0.2) continue;
+          bl.hp -= b.dmg; bl.shake = 0.15;
+          if (bl.hp <= 0) breakBlock(bl, true);
+          gone = true; break;
+        }
+      }
+      /* snowmen */
+      if (!gone) {
+        for (var c = 0; c < crowds.length; c++) {
+          var sm = crowds[c];
+          if (sm.hp <= 0) continue;
+          var rad = sm.big ? 0.75 : 0.45;
+          if (Math.abs(sm.z - b.z) < 0.6 + BALL_SPEED * dt && Math.abs(sm.x - b.x) < rad) {
+            sm.hp -= b.dmg; sm.hit = 0.15;
+            if (sm.hp <= 0) { poofs.push({ x: sm.x, z: sm.z, y: 0.6, t: 0, c: '#FFFFFF' }); snd.poof(); }
+            gone = true; break;
+          }
+        }
+      }
+      /* the Snow Giant */
+      if (!gone && boss.alive && Math.abs(boss.z - b.z) < 1 + BALL_SPEED * dt && Math.abs(boss.x - b.x) < 2.6) {
+        boss.hp -= b.dmg; boss.hit = 0.1;
+        gone = true;
+        if (boss.hp <= 0) winLevel();
+      }
+      if (gone) balls.splice(i, 1);
+    }
+    crowds = crowds.filter(function (s) { return s.hp > 0; });
+  }
+
+  function updateCrowds(dt) {
+    var walk = (HARD ? 2.2 : 1.4) * KG.boost();
+    var rad = squadRadius();
+    crowds.forEach(function (s) {
+      var ahead = s.z - squad.z;
+      if (ahead < 34) s.z -= walk * dt;     /* they start marching once you get close */
+      s.bob += dt * 8;
+      s.hit = Math.max(0, s.hit - dt);
+      /* bumping into the squad: each snowman knocks out squad members */
+      if (ahead < 0.7 && ahead > -1 && Math.abs(s.x - squad.x) < rad + 0.35) {
+        squad.n = Math.max(0, squad.n - (s.cost || 1));
+        s.hp = 0;
+        squad.hurt = 1;
+        poofs.push({ x: s.x, z: s.z, y: 0.6, t: 0, c: '#CFE8FF' });
+        snd.ouch();
+      }
+    });
+    crowds = crowds.filter(function (s) { return s.hp > 0 && s.z > squad.z - 3; });
+  }
+
+  function breakBlock(bl, shot) {
+    bl.hp = 0;
+    snd.crack();
+    for (var i = 0; i < 12; i++) poofs.push({ x: bl.side * 2.6 + M.rnd(-1.8, 1.8), z: bl.z, y: M.rnd(0.3, 2.2), t: -i * 0.02, c: '#A8DEFF' });
+    if (shot) {
+      squad.n += bl.gift;
+      peak = Math.max(peak, squad.n);
+      showMath('Gift! + ' + bl.gift, false);
+      snd.good();
+    }
+  }
+  function updateBlocks(dt) {
+    var rad = squadRadius();
+    blocks.forEach(function (bl) {
+      bl.shake = Math.max(0, bl.shake - dt);
+      if (bl.hp <= 0) return;
+      var ahead = bl.z - squad.z;
+      var touching = squad.x * bl.side > -rad * 0.4 + 0.2;
+      if (ahead < 0.6 && ahead > -1 && touching) {
+        var cost = HARD ? Math.ceil(bl.hp / 6) : Math.min(3, Math.ceil(bl.hp / 4));
+        squad.n = Math.max(0, squad.n - cost);
+        squad.hurt = 1;
+        floats.add(view.cx, view.squadY - 80, '−' + cost, '#FF9AA8', 30);
+        snd.ouch();
+        breakBlock(bl, false);
+      }
+    });
+  }
+
+  function updateBoss(dt) {
+    if (!boss.alive) return;
+    boss.hit = Math.max(0, boss.hit - dt);
+    var ahead = boss.z - squad.z;
+    if (state === 'boss' || ahead < 20) {
+      if (ahead > 1.6) boss.z -= boss.speed * dt;
+      boss.x = M.approach(boss.x, squad.x, 0.8 * dt);
+    }
+    /* the Snow Giant stomps on the squad when it reaches them */
+    if (ahead <= 1.7) {
+      boss.stomp += dt;
+      hurtTimer -= dt;
+      if (hurtTimer <= 0) {
+        hurtTimer = 0.5;
+        squad.n = Math.max(0, squad.n - boss.punch);
+        squad.hurt = 1;
+        snd.ouch();
+      }
+    }
+  }
+
+  /* ================= win and lose ================= */
+  function winLevel() {
+    boss.alive = false;
+    state = 'won';
+    for (var i = 0; i < 20; i++) poofs.push({ x: boss.x + M.rnd(-2.5, 2.5), z: boss.z, y: M.rnd(0.5, 5), t: -i * 0.03, c: '#FFFFFF' });
+    var ratio = squad.n / Math.max(1, peak);
+    var stars = ratio >= 0.6 ? 3 : ratio >= 0.3 ? 2 : 1;
+    S.stars[level - 1] = Math.max(S.stars[level - 1] || 0, stars);
+    S.best = Math.max(S.best, level);
+    save();
+    snd.win();
+    setTimeout(function () {
+      var last = level >= LEVEL_COUNT;
+      L2.card.show(
+        '<h2>' + (last ? 'You beat every level!' : 'You melted the Snow Giant!') + '</h2>' +
+        '<div class="stars">' + '★'.repeat(stars) + '☆'.repeat(3 - stars) + '</div>' +
+        '<p>' + squad.n + ' of your squad made it to the end.</p>' +
+        (last ? '<button class="btn" data-act="level" data-n="1">Play again</button>'
+              : '<button class="btn" data-act="level" data-n="' + (level + 1) + '">Next level</button>') +
+        '<br><button class="btn alt" data-act="level" data-n="' + level + '">Play this level again</button>' +
+        '<a class="btn alt" href="' + HOME + '">Home</a>'
+      );
+    }, 1100);
+  }
+  function loseLevel() {
+    state = 'lost';
+    snd.lose();
+    KG.error();
+    setTimeout(function () {
+      L2.card.show(
+        '<h2>' + (HARD ? 'Your squad got snowed under!' : 'Oops! The snowmen got you.') + '</h2>' +
+        '<p>' + (HARD ? 'Pick gates that make your squad bigger, and shoot the snowmen before they reach you.' : 'Try again! Pick the gate that makes the biggest number.') + '</p>' +
+        '<button class="btn" data-act="level" data-n="' + level + '">Try again</button><br>' +
+        '<a class="btn alt" href="' + HOME + '">Home</a>'
+      );
+    }, 900);
+  }
+
+  /* ================= drawing ================= */
+  var scr = L2.screen(cv);
+  var ctx = scr.ctx;
+  var view = { cx: 0, horizon: 0, bottom: 0, unit: 1, squadScale: 0.6, squadY: 0, camZ: 0 };
+  var F = 10;
+  /* turn a road spot (x, z) and a height above the snow into a spot on screen */
+  function P(x, z, h) {
+    var d = z - view.camZ;
+    if (d < -F * 0.6) return null;
+    var s = F / (F + d);
+    var groundY = view.horizon + (view.bottom - view.horizon) * s;
+    return { x: view.cx + x * view.unit * s, y: groundY - (h || 0) * view.unit * s, s: view.unit * s, d: d };
+  }
+
+  function drawBackground(clock) {
+    var w = scr.w, h = scr.h;
+    var g = ctx.createLinearGradient(0, 0, 0, view.horizon);
+    g.addColorStop(0, '#8EC8F2'); g.addColorStop(1, '#DDF0FC');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, view.horizon + 2);
+    /* far hills */
+    ctx.fillStyle = '#F4FAFF'; ctx.strokeStyle = '#9DBBD6'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, view.horizon);
+    for (var x = 0; x <= w; x += w / 8) ctx.lineTo(x, view.horizon - 26 - Math.sin(x * 0.012 + 1) * 22);
+    ctx.lineTo(w, view.horizon); ctx.closePath(); ctx.fill(); ctx.stroke();
+    /* snowy ground */
+    ctx.fillStyle = '#EEF6FC'; ctx.fillRect(0, view.horizon, w, h - view.horizon);
+    /* the road */
+    var a = P(-ROAD, view.camZ + 200), b = P(ROAD, view.camZ + 200), c = P(ROAD, view.camZ - F * 0.55), d2 = P(-ROAD, view.camZ - F * 0.55);
+    ctx.fillStyle = '#C9DCEC';
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d2.x, d2.y); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#7FA6C8'; ctx.lineWidth = 4; ctx.stroke();
+    /* dashes in the middle that slide by as you run */
+    ctx.fillStyle = '#FFFFFF';
+    var step = 4, start = Math.floor(view.camZ / step) * step;
+    for (var z = start; z < view.camZ + 90; z += step) {
+      var p1 = P(-0.12, z), p2 = P(0.12, z), p3 = P(0.12, z + 1.8), p4 = P(-0.12, z + 1.8);
+      if (!p1 || p1.d < 0) continue;
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y); ctx.lineTo(p4.x, p4.y); ctx.closePath(); ctx.fill();
+    }
+    /* finish line */
+    var f1 = P(-ROAD, zEnd), f2 = P(ROAD, zEnd), f3 = P(ROAD, zEnd + 1), f4 = P(-ROAD, zEnd + 1);
+    if (f1 && f1.d > 0) {
+      ctx.fillStyle = '#FFC93D';
+      ctx.beginPath(); ctx.moveTo(f1.x, f1.y); ctx.lineTo(f2.x, f2.y); ctx.lineTo(f3.x, f3.y); ctx.lineTo(f4.x, f4.y); ctx.closePath(); ctx.fill();
+    }
+  }
+
+  function drawTree(t) {
+    var p = P(t.x, t.z, 0);
+    if (!p || p.d < -2 || p.d > 90) return;
+    var s = p.s * t.s;
+    D.shadow(ctx, p.x, p.y, s * 0.8, s * 0.25);
+    ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1, s * 0.05);
+    ctx.fillStyle = '#8B5A2B'; ctx.fillRect(p.x - s * 0.12, p.y - s * 0.6, s * 0.24, s * 0.6);
+    for (var k = 0; k < 3; k++) {
+      var ty = p.y - s * (0.5 + k * 0.6), tw = s * (0.95 - k * 0.22);
+      ctx.fillStyle = k % 2 ? '#3E9466' : '#2F7A55';
+      ctx.beginPath(); ctx.moveTo(p.x - tw, ty); ctx.lineTo(p.x, ty - s * 0.95); ctx.lineTo(p.x + tw, ty); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath(); ctx.moveTo(p.x - tw * 0.35, ty - s * 0.6); ctx.lineTo(p.x, ty - s * 0.95); ctx.lineTo(p.x + tw * 0.35, ty - s * 0.6); ctx.closePath(); ctx.fill();
+    }
+  }
+
+  function drawGate(g) {
+    var p = P(0, g.z, 0);
+    if (!p || p.d < -1 || p.d > 85) return;
+    for (var side = 0; side < 2; side++) {
+      var gt = g.sides[side];
+      var x0 = side ? 0.15 : -ROAD + 0.35, x1 = side ? ROAD - 0.35 : -0.15;
+      var a = P(x0, g.z, 0), b = P(x1, g.z, 0), top = 2.4;
+      var good = gt.op === '+' || gt.op === 'x';
+      ctx.globalAlpha = g.done ? 0.35 : 0.78;
+      ctx.fillStyle = good ? '#5EE08A' : '#FF7A8A';
+      ctx.fillRect(a.x, a.y - top * a.s, b.x - a.x, top * a.s);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1.5, a.s * 0.06);
+      ctx.strokeRect(a.x, a.y - top * a.s, b.x - a.x, top * a.s);
+      ctx.fillStyle = good ? '#2E9E57' : '#C9304A';
+      ctx.fillRect(a.x - a.s * 0.12, a.y - top * a.s - a.s * 0.2, a.s * 0.24, top * a.s + a.s * 0.2);
+      ctx.fillRect(b.x - a.s * 0.12, b.y - top * a.s - a.s * 0.2, a.s * 0.24, top * a.s + a.s * 0.2);
+      var label = (gt.op === 'x' ? '×' : gt.op === '-' ? '−' : gt.op) + gt.v;
+      var fs = Math.max(10, a.s * 1.25);
+      ctx.font = '700 ' + fs + 'px Fredoka, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(2, fs * 0.16); ctx.strokeStyle = INK;
+      ctx.strokeText(label, (a.x + b.x) / 2, a.y - top * a.s / 2);
+      ctx.fillStyle = '#FFFFFF'; ctx.fillText(label, (a.x + b.x) / 2, a.y - top * a.s / 2);
+      ctx.textBaseline = 'alphabetic';
+    }
+  }
+
+  function drawBlock(bl) {
+    if (bl.hp <= 0) return;
+    var p = P(bl.side * 2.55, bl.z, 0);
+    if (!p || p.d < -1 || p.d > 85) return;
+    var s = p.s, sx = bl.shake > 0 ? Math.sin(loop.time * 80) * s * 0.06 : 0;
+    var w = 4.2 * s, h = 1.7 * s;
+    ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1.5, s * 0.05);
+    for (var row = 0; row < 2; row++) {
+      for (var col = 0; col < 3; col++) {
+        var cx = p.x - w / 2 + col * w / 3 + sx, cy = p.y - (row + 1) * h / 2;
+        ctx.fillStyle = (row + col) % 2 ? '#BFE6FF' : '#A8DCFA';
+        D.rrect(ctx, cx, cy, w / 3, h / 2, s * 0.1); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(cx + s * 0.12, cy + s * 0.1, s * 0.25, s * 0.08);
+      }
+    }
+    /* the gift on top */
+    var gx = p.x + sx, gy = p.y - h - s * 0.35;
+    ctx.fillStyle = '#FF5A6E'; D.rrect(ctx, gx - s * 0.4, gy - s * 0.35, s * 0.8, s * 0.7, s * 0.08); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#FFC93D'; ctx.fillRect(gx - s * 0.07, gy - s * 0.35, s * 0.14, s * 0.7);
+    var fs = Math.max(10, s * 0.75);
+    ctx.font = '700 ' + fs + 'px Fredoka, sans-serif'; ctx.textAlign = 'center';
+    ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(2, fs * 0.18); ctx.strokeStyle = INK;
+    ctx.strokeText(String(Math.ceil(bl.hp)), p.x + sx, p.y - h * 0.32);
+    ctx.fillStyle = '#FFFFFF'; ctx.fillText(String(Math.ceil(bl.hp)), p.x + sx, p.y - h * 0.32);
+  }
+
+  function drawSnowman(sm, big) {
+    var p = P(sm.x, sm.z, 0);
+    if (!p || p.d < -1 || p.d > 80) return;
+    var s = p.s * (big ? 1.5 : 0.85);
+    var hop = Math.abs(Math.sin(sm.bob)) * s * 0.12;
+    var y = p.y - hop;
+    D.shadow(ctx, p.x, p.y, s * 0.45, s * 0.14);
+    ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1, s * 0.06);
+    ctx.fillStyle = sm.hit > 0 ? '#FFD9DE' : '#FFFFFF';
+    D.ell(ctx, p.x, y - s * 0.38, s * 0.42, s * 0.38); ctx.fill(); ctx.stroke();
+    D.ell(ctx, p.x, y - s * 0.98, s * 0.3, s * 0.28); ctx.fill(); ctx.stroke();
+    /* stick arms */
+    ctx.strokeStyle = '#6B4226'; ctx.lineWidth = Math.max(1, s * 0.06);
+    ctx.beginPath(); ctx.moveTo(p.x - s * 0.35, y - s * 0.5); ctx.lineTo(p.x - s * 0.7, y - s * 0.8);
+    ctx.moveTo(p.x + s * 0.35, y - s * 0.5); ctx.lineTo(p.x + s * 0.7, y - s * 0.8); ctx.stroke();
+    /* grumpy face: eyebrows slant down in the middle */
+    ctx.fillStyle = INK;
+    D.ell(ctx, p.x - s * 0.1, y - s * 1.02, s * 0.04, s * 0.04); ctx.fill();
+    D.ell(ctx, p.x + s * 0.1, y - s * 1.02, s * 0.04, s * 0.04); ctx.fill();
+    ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1, s * 0.045);
+    ctx.beginPath(); ctx.moveTo(p.x - s * 0.19, y - s * 1.13); ctx.lineTo(p.x - s * 0.04, y - s * 1.08);
+    ctx.moveTo(p.x + s * 0.19, y - s * 1.13); ctx.lineTo(p.x + s * 0.04, y - s * 1.08); ctx.stroke();
+    ctx.fillStyle = '#FF8A2A';
+    ctx.beginPath(); ctx.moveTo(p.x, y - s * 0.96); ctx.lineTo(p.x + s * 0.2, y - s * 0.92); ctx.lineTo(p.x, y - s * 0.88); ctx.closePath(); ctx.fill();
+    /* bucket hat */
+    ctx.fillStyle = big ? '#C9304A' : '#4C5A6E'; ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1, s * 0.05);
+    ctx.beginPath(); ctx.moveTo(p.x - s * 0.2, y - s * 1.2); ctx.lineTo(p.x - s * 0.15, y - s * 1.42); ctx.lineTo(p.x + s * 0.15, y - s * 1.42); ctx.lineTo(p.x + s * 0.2, y - s * 1.2); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+
+  function drawBoss() {
+    if (!boss.alive) return;
+    var p = P(boss.x, boss.z, 0);
+    if (!p || p.d > 85) return;
+    var s = p.s * 3.4;
+    var stomp = boss.stomp > 0 ? Math.abs(Math.sin(boss.stomp * 8)) * s * 0.08 : Math.abs(Math.sin(loop.time * 3)) * s * 0.03;
+    var y = p.y - stomp;
+    D.shadow(ctx, p.x, p.y, s * 0.6, s * 0.16);
+    ctx.strokeStyle = INK; ctx.lineWidth = Math.max(2, s * 0.03);
+    ctx.fillStyle = boss.hit > 0 && Math.floor(loop.time * 16) % 3 === 0 ? '#FFE0E4' : '#FFFFFF';
+    D.ell(ctx, p.x, y - s * 0.4, s * 0.55, s * 0.42); ctx.fill(); ctx.stroke();
+    D.ell(ctx, p.x, y - s * 1.0, s * 0.42, s * 0.34); ctx.fill(); ctx.stroke();
+    D.ell(ctx, p.x, y - s * 1.5, s * 0.3, s * 0.27); ctx.fill(); ctx.stroke();
+    /* scarf */
+    ctx.fillStyle = '#4C8DF0'; D.rrect(ctx, p.x - s * 0.34, y - s * 1.28, s * 0.68, s * 0.12, s * 0.05); ctx.fill(); ctx.stroke();
+    ctx.fillRect(p.x + s * 0.12, y - s * 1.2, s * 0.12, s * 0.3); ctx.strokeRect(p.x + s * 0.12, y - s * 1.2, s * 0.12, s * 0.3);
+    /* big arms */
+    ctx.strokeStyle = '#6B4226'; ctx.lineWidth = Math.max(2, s * 0.04);
+    ctx.beginPath(); ctx.moveTo(p.x - s * 0.4, y - s * 1.05); ctx.lineTo(p.x - s * 0.85, y - s * 1.45); ctx.lineTo(p.x - s * 0.95, y - s * 1.6);
+    ctx.moveTo(p.x + s * 0.4, y - s * 1.05); ctx.lineTo(p.x + s * 0.85, y - s * 1.45); ctx.lineTo(p.x + s * 0.95, y - s * 1.6); ctx.stroke();
+    /* angry face */
+    ctx.fillStyle = INK;
+    D.ell(ctx, p.x - s * 0.1, y - s * 1.55, s * 0.035, s * 0.04); ctx.fill();
+    D.ell(ctx, p.x + s * 0.1, y - s * 1.55, s * 0.035, s * 0.04); ctx.fill();
+    ctx.strokeStyle = INK; ctx.lineWidth = Math.max(2, s * 0.03);
+    ctx.beginPath(); ctx.moveTo(p.x - s * 0.2, y - s * 1.68); ctx.lineTo(p.x - s * 0.04, y - s * 1.62);
+    ctx.moveTo(p.x + s * 0.2, y - s * 1.68); ctx.lineTo(p.x + s * 0.04, y - s * 1.62); ctx.stroke();
+    ctx.beginPath(); ctx.arc(p.x, y - s * 1.36, s * 0.08, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+    ctx.fillStyle = '#FF8A2A';
+    ctx.beginPath(); ctx.moveTo(p.x, y - s * 1.5); ctx.lineTo(p.x + s * 0.22, y - s * 1.46); ctx.lineTo(p.x, y - s * 1.42); ctx.closePath(); ctx.fill();
+    /* crown of ice */
+    ctx.fillStyle = '#A8DEFF'; ctx.strokeStyle = INK;
+    ctx.beginPath(); ctx.moveTo(p.x - s * 0.2, y - s * 1.72); ctx.lineTo(p.x - s * 0.22, y - s * 1.92); ctx.lineTo(p.x - s * 0.1, y - s * 1.8);
+    ctx.lineTo(p.x, y - s * 1.98); ctx.lineTo(p.x + s * 0.1, y - s * 1.8); ctx.lineTo(p.x + s * 0.22, y - s * 1.92); ctx.lineTo(p.x + s * 0.2, y - s * 1.72); ctx.closePath(); ctx.fill(); ctx.stroke();
+    /* health bar */
+    var bw = s * 0.9, bx = p.x - bw / 2, by = y - s * 2.15;
+    ctx.fillStyle = '#FFFFFF'; D.rrect(ctx, bx, by, bw, s * 0.08, s * 0.04); ctx.fill();
+    ctx.fillStyle = '#E8455A'; D.rrect(ctx, bx, by, bw * Math.max(0, boss.hp) / boss.max, s * 0.08, s * 0.04); ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = INK; D.rrect(ctx, bx, by, bw, s * 0.08, s * 0.04); ctx.stroke();
+  }
+
+  function drawMember(f, i, clock) {
+    var p = P(squad.x + f.x, squad.z + f.z, 0);
+    if (!p) return;
+    var s = p.s * 0.8;
+    var run = Math.sin(clock * 14 + i) * s * 0.06;
+    var y = p.y - Math.abs(run);
+    D.shadow(ctx, p.x, p.y, s * 0.3, s * 0.1);
+    ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1, s * 0.06);
+    ctx.fillStyle = '#4A3A30';
+    D.ell(ctx, p.x - s * 0.12 + run, p.y - s * 0.04, s * 0.1, s * 0.07); ctx.fill();
+    D.ell(ctx, p.x + s * 0.12 - run, p.y - s * 0.04, s * 0.1, s * 0.07); ctx.fill();
+    ctx.fillStyle = f.c;
+    D.rrect(ctx, p.x - s * 0.24, y - s * 0.62, s * 0.48, s * 0.56, s * 0.18); ctx.fill(); ctx.stroke();
+    D.ell(ctx, p.x, y - s * 0.82, s * 0.25, s * 0.24); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#FFFFFF'; D.ell(ctx, p.x, y - s * 0.84, s * 0.18, s * 0.06); ctx.fill();
+    /* throwing arm with a snowball */
+    var arm = Math.sin(clock * 10 + i * 1.7);
+    ctx.fillStyle = '#FFFFFF';
+    D.ell(ctx, p.x + s * 0.28, y - s * (0.7 + arm * 0.15), s * 0.09, s * 0.09); ctx.fill(); ctx.stroke();
+  }
+
+  function drawSquad(clock) {
+    var cnt = shown();
+    var list = [];
+    for (var i = 0; i < cnt; i++) list.push(i);
+    list.sort(function (a, b) { return FORM[b].z - FORM[a].z; });
+    if (squad.hurt > 0) ctx.globalAlpha = 0.6 + 0.4 * Math.abs(Math.sin(clock * 30));
+    list.forEach(function (i) { drawMember(FORM[i], i, clock); });
+    ctx.globalAlpha = 1;
+    /* the squad count bubble */
+    var p = P(squad.x, squad.z + squadRadius() * 0.7, 2.2 + Math.sqrt(cnt) * 0.08);
+    if (!p) return;
+    var txt = String(Math.max(0, Math.round(squad.show)));
+    ctx.font = '700 26px Fredoka, sans-serif'; ctx.textAlign = 'center';
+    var tw = ctx.measureText(txt).width + 26;
+    ctx.fillStyle = '#4C8DF0'; ctx.strokeStyle = INK; ctx.lineWidth = 3.5;
+    D.rrect(ctx, p.x - tw / 2, p.y - 20, tw, 36, 14); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#FFFFFF'; ctx.fillText(txt, p.x, p.y + 8);
+    view.squadY = p.y;
+  }
+
+  function draw() {
+    var clock = loop ? loop.time : 0;
+    scr.begin();
+    if (!squad) return;
+    view.cx = scr.w / 2;
+    view.horizon = scr.h * 0.2;
+    view.bottom = scr.h * 1.02;
+    view.unit = Math.min(scr.w, scr.h * 0.85) * 0.12;
+    view.camZ = squad.z - SQUAD_AHEAD;
+    view.squadScale = F / (F + SQUAD_AHEAD);
+
+    drawBackground(clock);
+
+    /* draw far things first, near things last */
+    var items = [];
+    trees.forEach(function (t) { items.push({ z: t.z, f: function () { drawTree(t); } }); });
+    gates.forEach(function (g) { items.push({ z: g.z + 0.01, f: function () { drawGate(g); } }); });
+    blocks.forEach(function (b) { items.push({ z: b.z, f: function () { drawBlock(b); } }); });
+    crowds.forEach(function (c) { if (c.z - view.camZ < 80) items.push({ z: c.z, f: function () { drawSnowman(c, c.big); } }); });
+    if (boss.alive) items.push({ z: boss.z, f: drawBoss });
+    items.push({ z: squad.z + 0.2, f: function () { drawSquad(clock); } });
+    items.sort(function (a, b) { return b.z - a.z; });
+    items.forEach(function (o) { o.f(); });
+
+    /* snowballs */
+    ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
+    balls.forEach(function (b) {
+      var p = P(b.x, b.z, b.h + Math.sin(Math.min(1, b.life * 2) * Math.PI) * 0.4);
+      if (!p) return;
+      var r = Math.max(2, p.s * 0.12 * (b.dmg > 1 ? 1.4 : 1));
+      D.ell(ctx, p.x, p.y, r, r); ctx.fill(); ctx.stroke();
+    });
+    /* puffs of snow */
+    poofs.forEach(function (pf) {
+      if (pf.t < 0) return;
+      var p = P(pf.x, pf.z, pf.y + pf.t);
+      if (!p) return;
+      ctx.globalAlpha = 1 - pf.t;
+      ctx.fillStyle = pf.c;
+      var r = p.s * (0.2 + pf.t * 0.5);
+      D.ell(ctx, p.x, p.y, r, r); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    floats.draw(ctx);
+  }
+
+  /* ================= cards ================= */
+  function levelButtons() {
+    var h = '<div class="levels" role="group" aria-label="Pick a level">';
+    for (var n = 1; n <= LEVEL_COUNT; n++) {
+      var open = n <= S.best + 1, st = S.stars[n - 1] || 0;
+      h += '<button data-act="level" data-n="' + n + '"' + (open ? '' : ' disabled') + (n === Math.min(LEVEL_COUNT, S.best + 1) ? ' class="on"' : '') +
+        ' aria-label="Level ' + n + '">' + n + '<small>' + '★'.repeat(st) + '☆'.repeat(3 - st) + '</small></button>';
+    }
+    return h + '</div>';
+  }
+  function speedButtons() {
+    if (HARD) return '';
+    return '<div class="seg" role="group" aria-label="Speed">' +
+      ['slow', 'medium', 'fast'].map(function (k) {
+        return '<button data-act="speed" data-k="' + k + '" aria-pressed="' + (S.speed === k) + '">' + k.charAt(0).toUpperCase() + k.slice(1) + '</button>';
+      }).join('') + '</div><br>';
+  }
+  function showStart() {
+    state = 'menu';
+    L2.card.show(
+      '<h2>' + (HARD ? 'Snow Squad II' : 'Snow Squad') + '</h2>' +
+      '<p>' + (HARD
+        ? 'Bigger numbers, minus and divide gates, and tougher Snow Giants. Choose carefully: sometimes both gates are bad.'
+        : 'Slide left and right to run through the gate that makes your squad bigger. Throw snowballs at the grumpy snowmen and melt the Snow Giant!') + '</p>' +
+      speedButtons() + levelButtons() +
+      '<a class="btn alt" href="' + HOME + '">Home</a>'
+    );
+  }
+  function showPause() {
+    if (state !== 'run' && state !== 'boss') return;
+    state = 'paused:' + state;
+    loop.paused = true;
+    drag = null;
+    L2.card.show(
+      '<h2>Paused</h2>' +
+      '<button class="btn" data-act="resume">Keep playing</button><br>' +
+      '<button class="btn alt" data-act="level" data-n="' + level + '">Start this level over</button>' +
+      '<button class="btn alt" data-act="sound">' + (L2.sound.on ? 'Sound: on' : 'Sound: off') + '</button><br>' +
+      '<button class="btn alt" data-act="menu">Pick a level</button>' +
+      '<a class="btn alt" href="' + HOME + '">Home</a>'
+    );
+  }
+  function startLevel(n) {
+    level = n;
+    buildLevel(n);
+    L2.card.hide();
+    loop.paused = false;
+    $('hint').hidden = level > 1;
+  }
+  $('card').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act]');
+    if (!b || b.disabled) return;
+    L2.sound.wake();
+    var act = b.getAttribute('data-act');
+    if (act === 'level') startLevel(+b.getAttribute('data-n'));
+    else if (act === 'resume') { state = state.replace('paused:', ''); loop.paused = false; L2.card.hide(); }
+    else if (act === 'menu') { loop.paused = false; showStart(); }
+    else if (act === 'sound') { L2.sound.on = !L2.sound.on; b.textContent = L2.sound.on ? 'Sound: on' : 'Sound: off'; save(); }
+    else if (act === 'speed') { S.speed = b.getAttribute('data-k'); save(); showStart(); }
+  });
+  $('pauseBtn').addEventListener('click', showPause);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) showPause(); });
+
+  /* ================= start ================= */
+  buildLevel(Math.min(LEVEL_COUNT, S.best + 1));
+  state = 'menu';
+  var loop = L2.loop(update, draw);
+  var lastTouch = Date.now();
+  document.addEventListener('pointerdown', function () { lastTouch = Date.now(); }, true);
+  function playing() { return state === 'run' || state === 'boss'; }
+  if (HARD) L2.playLog('snow-squad-2', playing, function () { return lastTouch; });
+  else KG.init({ game: 'snow-squad', isPlaying: playing, onBreak: function () { try { showPause(); } catch (e) {} } });
+  showStart();
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  }
+})();
+</script>
+</body>
+</html>

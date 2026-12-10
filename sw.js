@@ -1,5 +1,5 @@
 /* Offline support. Change VERSION whenever you upload new copies of the games so the iPad picks them up. */
-var VERSION = 'kid-games-v24';
+var VERSION = 'kid-games-v25';
 var FILES = [
   './',
   'index.html',
@@ -25,6 +25,7 @@ var FILES = [
   'gobble-hole.html',
   'solitaire.html',
   'frost-camp.html',
+  'snow-squad.html',
   'lv2kit.js',
   'westward.html',
   'gridville.html',
