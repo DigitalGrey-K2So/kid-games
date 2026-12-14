@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Pop Sort</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#B9B3F0">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+<style>
+/* Pop Sort: a color sorting puzzle with freeze pops.
+   Each sleeve holds stacked flavors. Tap a sleeve, then tap another to
+   pour the top flavor across. A flavor can only land on the same flavor
+   or in an empty sleeve. Sort every flavor into its own sleeve to win.
+     pop-sort.html        kid mode (main page): few flavors, unlimited undo
+     pop-sort.html?l2=1   Level II mode: up to 12 flavors, hidden layers, limited undo */
+:root{
+  --ink:#2A2238;
+  --paper:#FFFDF6;
+  --bg:#B9B3F0;
+  --gold:#FFC93D;
+  --font-display:'Fredoka','Arial Rounded MT Bold','Trebuchet MS',sans-serif;
+  --font-body:'Nunito','Avenir Next','Segoe UI',sans-serif;
+  --tw:64px;     /* sleeve width, set by the code to fit the screen */
+  --th:240px;    /* sleeve height */
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{
+  background:var(--bg);color:var(--ink);font-family:var(--font-body);font-weight:700;
+  overflow:hidden;overscroll-behavior:none;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  background-image:radial-gradient(rgba(255,255,255,.35) 2px,transparent 2.5px);background-size:34px 34px;
+}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+#bar{
+  display:flex;align-items:center;gap:10px;
+  padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
+  border-bottom:4px solid var(--ink);background:var(--bg);z-index:2;
+}
+#bar h1{flex:1;margin:0;font-family:var(--font-display);font-size:clamp(22px,4vw,32px);text-shadow:3px 3px 0 var(--paper);white-space:nowrap}
+.pill{
+  font-family:var(--font-display);font-weight:700;font-size:20px;white-space:nowrap;
+  background:var(--paper);border:4px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);padding:4px 12px;
+}
+.iconBtn{
+  width:50px;height:50px;display:grid;place-items:center;background:var(--paper);flex:0 0 auto;position:relative;
+  border:4px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);cursor:pointer;padding:0;color:var(--ink);
+}
+.iconBtn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.iconBtn:disabled{opacity:.4;cursor:default;transform:none;box-shadow:0 4px 0 var(--ink)}
+.iconBtn svg{width:26px;height:26px}
+.iconBtn .count{
+  position:absolute;right:-8px;top:-8px;min-width:22px;height:22px;border-radius:11px;padding:0 5px;
+  background:var(--gold);border:3px solid var(--ink);font-family:var(--font-display);font-size:13px;line-height:16px;
+}
+#stage{position:relative;flex:1;min-height:0;display:grid;place-items:center;padding:12px}
+#board{display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:calc(var(--th) * .1) calc(var(--tw) * .45);max-width:100%}
+
+/* ---------- a freeze pop sleeve ---------- */
+.pop{
+  position:relative;width:var(--tw);height:var(--th);cursor:pointer;
+  transition:transform .18s ease;touch-action:manipulation;
+}
+.pop.up{transform:translateY(-20px)}
+.pop.pouring{transition:transform .26s ease;z-index:5}
+.pop:focus-visible{outline:4px dashed var(--ink);outline-offset:6px;border-radius:12px}
+.sleeve{
+  position:absolute;inset:calc(var(--th) * .06) 0 0 0;border:3.5px solid var(--ink);border-radius:8px 8px calc(var(--tw) * .3) calc(var(--tw) * .3);
+  background:rgba(255,255,255,.38);overflow:hidden;
+  box-shadow:inset 6px 0 0 rgba(255,255,255,.45);
+}
+/* the crimped plastic edge at the top */
+.crimp{
+  position:absolute;left:-1px;right:-1px;top:0;height:calc(var(--th) * .075);
+  background:rgba(255,255,255,.75);border:3.5px solid var(--ink);border-bottom:0;
+  clip-path:polygon(0 100%,0 30%,8% 0,16% 30%,24% 0,32% 30%,40% 0,48% 30%,56% 0,64% 30%,72% 0,80% 30%,88% 0,96% 30%,100% 0,100% 100%);
+}
+.fills{position:absolute;left:0;right:0;bottom:0;top:0;display:flex;flex-direction:column-reverse}
+.fill{
+  position:relative;flex:0 0 auto;width:100%;
+  display:grid;place-items:center;color:rgba(255,255,255,.85);font-size:calc(var(--tw) * .3);line-height:1;
+  background-image:repeating-linear-gradient(115deg,rgba(255,255,255,.0) 0 8px,rgba(255,255,255,.16) 8px 11px);
+  border-top:2px solid rgba(42,34,56,.25);
+}
+.fill.grow{animation:grow .3s ease}
+@keyframes grow{from{transform:scaleY(0);transform-origin:bottom}to{transform:scaleY(1);transform-origin:bottom}}
+.fill.hidden{background:#6E6A8C;color:#FFFDF6}
+.fill.hidden::after{content:'?';font-family:var(--font-display);font-weight:700}
+.pop.done .sleeve{box-shadow:inset 6px 0 0 rgba(255,255,255,.45),0 0 0 4px var(--gold)}
+.pop.done::after{
+  content:'';position:absolute;left:50%;top:calc(var(--th) * -.02);width:calc(var(--tw) * .5);height:calc(var(--tw) * .5);transform:translateX(-50%);
+  background:radial-gradient(circle,#FFF 0 20%,rgba(255,255,255,0) 60%);animation:twinkle 1.2s ease-in-out infinite;
+}
+@keyframes twinkle{50%{opacity:.3;transform:translateX(-50%) scale(.7)}}
+#stream{position:fixed;width:8px;border-radius:4px;pointer-events:none;z-index:4;display:none;border:2px solid var(--ink)}
+
+#cardWrap{position:absolute;inset:0;display:grid;place-items:center;background:rgba(42,34,56,.45);z-index:6;padding:16px}
+#cardWrap[hidden]{display:none}
+#card{
+  width:min(520px,100%);max-height:100%;overflow:auto;text-align:center;background:var(--paper);
+  border:5px solid var(--ink);border-radius:28px;box-shadow:0 8px 0 var(--ink);padding:22px 20px 24px;
+}
+#card h2{font-family:var(--font-display);font-size:clamp(28px,5vw,40px);margin:0 0 8px}
+#card p{font-size:18px;line-height:1.4;margin:0 0 14px}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:150px;margin:6px;
+  font-family:var(--font-display);font-weight:700;font-size:24px;color:var(--ink);
+  background:var(--gold);border:4px solid var(--ink);border-radius:20px;box-shadow:0 5px 0 var(--ink);
+  padding:12px 22px;cursor:pointer;text-decoration:none;
+}
+.btn.alt{background:var(--paper);font-size:20px;min-width:0}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+#l2toast{
+  position:fixed;left:50%;top:96px;transform:translate(-50%,-10px);opacity:0;pointer-events:none;z-index:9;
+  font-family:var(--font-display);font-weight:700;font-size:22px;background:var(--paper);
+  border:4px solid var(--ink);border-radius:18px;box-shadow:0 5px 0 var(--ink);padding:8px 18px;transition:opacity .2s,transform .2s;
+}
+#l2toast.show{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){.pop,.pop.pouring{transition:none}.fill.grow{animation:none}.pop.done::after{animation:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="bar">
+    <a id="homeBtn" class="iconBtn" href="index.html" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.5L12 4l8.5 7.5" fill="none" stroke="#2A2238" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 10v9.5h4.5v-5h3v5H18V10" fill="none" stroke="#2A2238" stroke-width="2.6" stroke-linejoin="round"/></svg></a>
+    <h1>Pop Sort</h1>
+    <div class="pill" id="lvl">Level 1</div>
+    <button id="undoBtn" class="iconBtn" aria-label="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 11.5 9 16" fill="none" stroke="#2A2238" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 11.5H14a5.5 5.5 0 010 11h-3" fill="none" stroke="#2A2238" stroke-width="2.8" stroke-linecap="round"/></svg><span class="count" id="undoCount" hidden></span></button>
+    <button id="addBtn" class="iconBtn" aria-label="Add an empty sleeve"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="3" fill="none" stroke="#2A2238" stroke-width="2.6"/><path d="M12 9v6M9 12h6" stroke="#2A2238" stroke-width="2.6" stroke-linecap="round"/></svg></button>
+    <button id="restartBtn" class="iconBtn" aria-label="Start this level over"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 11-2.1-5" fill="none" stroke="#2A2238" stroke-width="2.8" stroke-linecap="round"/><path d="M17.5 3v4.5H13" fill="none" stroke="#2A2238" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  </div>
+  <div id="stage">
+    <div id="board" role="group" aria-label="Freeze pop sleeves"></div>
+    <div id="cardWrap" hidden><div id="card" role="dialog" aria-modal="true"></div></div>
+  </div>
+</div>
+<div id="stream"></div>
+
+<script src="lv2kit.js"></script>
+<script src="kidkit.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var KG = window.KG || { init: function () {}, hard: function () { return false; }, boost: function () { return 1; }, error: function () {}, banner: function () {}, speak: function () {} };
+
+  /* ================= mode ================= */
+  var HARD = /[?&]l2\b/.test(location.search);
+  var SAVE_KEY = HARD ? 'popSort2' : 'popSort';
+  var HOME = HARD ? 'level2.html' : 'index.html';
+  $('homeBtn').href = HOME;
+  if (HARD) { document.title = 'Pop Sort II'; document.querySelector('#bar h1').textContent = 'Pop Sort II'; }
+
+  /* ================= flavors ================= */
+  /* Each flavor has its own color and a small symbol, so it's easy to tell apart. */
+  var FLAVORS = [
+    { name: 'Cherry',         color: '#E8243C', mark: '♥' },
+    { name: 'Blue raspberry', color: '#2F7BEA', mark: '●' },
+    { name: 'Lime',           color: '#3DB84A', mark: '▲' },
+    { name: 'Grape',          color: '#8B4FD8', mark: '■' },
+    { name: 'Orange',         color: '#FF8A1F', mark: '★' },
+    { name: 'Lemon',          color: '#F5C400', mark: '☀' },
+    { name: 'Pink lemonade',  color: '#FF6FB0', mark: '✿' },
+    { name: 'Coconut',        color: '#E9E4D8', mark: '◆', dark: true },
+    { name: 'Blue lagoon',    color: '#14B3A8', mark: '♪' },
+    { name: 'Root beer',      color: '#8B5A2B', mark: '✚' },
+    { name: 'Licorice',       color: '#2F2B3A', mark: '☾' },
+    { name: 'Sky',            color: '#8FD3FF', mark: '♣', dark: true }
+  ];
+  var CAP = 4;   /* layers per sleeve */
+
+  /* ================= save ================= */
+  var S = L2.store.load(SAVE_KEY, null) || {};
+  S.level = S.level || 1;
+  if (typeof S.sound === 'boolean') L2.sound.on = S.sound;
+  function save() { L2.store.save(SAVE_KEY, { level: S.level, sound: L2.sound.on }); }
+
+  /* ================= level setup ================= */
+  function flavorCount(n) { return HARD ? Math.min(12, 6 + Math.floor((n - 1) / 2)) : Math.min(7, 2 + Math.floor((n - 1) / 2)); }
+  function hiddenOn(n) { return HARD && n >= 3; }
+
+  function seeded(n) {
+    var a = n >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /* A quick solver: makes sure every level can really be finished. */
+  function solvable(start, limit) {
+    var seen = new Set(), nodes = 0;
+    function key(t) { return t.map(function (x) { return x.join(','); }).sort().join('|'); }
+    function solved(t) { return t.every(function (x) { return x.length === 0 || (x.length === CAP && x.every(function (c) { return c === x[0]; })); }); }
+    function dfs(t) {
+      if (solved(t)) return true;
+      if (++nodes > limit) return false;
+      var k = key(t);
+      if (seen.has(k)) return false;
+      seen.add(k);
+      for (var i = 0; i < t.length; i++) {
+        var a = t[i];
+        if (!a.length) continue;
+        var top = a[a.length - 1];
+        var run = 1;
+        while (run < a.length && a[a.length - 1 - run] === top) run++;
+        if (run === a.length && a.length === CAP) continue;          /* already done */
+        var emptyTried = false;
+        for (var j = 0; j < t.length; j++) {
+          if (i === j) continue;
+          var b = t[j];
+          if (b.length >= CAP) continue;
+          if (b.length && b[b.length - 1] !== top) continue;
+          if (!b.length) { if (run === a.length || emptyTried) continue; emptyTried = true; }
+          var amt = Math.min(run, CAP - b.length);
+          var nt = t.map(function (x) { return x.slice(); });
+          for (var m = 0; m < amt; m++) nt[j].push(nt[i].pop());
+          if (dfs(nt)) return true;
+        }
+      }
+      return false;
+    }
+    return dfs(start.map(function (x) { return x.slice(); }));
+  }
+
+  function makeLevel(n) {
+    var colors = flavorCount(n);
+    for (var tryNo = 0; tryNo < 40; tryNo++) {
+      var r = seeded(n * 104729 + tryNo * 7 + (HARD ? 99991 : 0));
+      /* which flavors this level uses */
+      /* the kid version sticks to the 7 brightest flavors */
+      var pick = FLAVORS.map(function (f, i) { return i; }).slice(0, HARD ? FLAVORS.length : 7);
+      for (var a = pick.length - 1; a > 0; a--) { var b = Math.floor(r() * (a + 1)); var t = pick[a]; pick[a] = pick[b]; pick[b] = t; }
+      pick = pick.slice(0, colors);
+      var pool = [];
+      pick.forEach(function (c) { for (var k = 0; k < CAP; k++) pool.push(c); });
+      for (var i = pool.length - 1; i > 0; i--) { var j = Math.floor(r() * (i + 1)); var tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp; }
+      var tubes = [];
+      for (var s = 0; s < colors; s++) tubes.push(pool.slice(s * CAP, s * CAP + CAP));
+      tubes.push([]); tubes.push([]);
+      /* skip boards that start with a finished sleeve or are too easy */
+      var easy = tubes.some(function (x) { return x.length === CAP && x.every(function (c) { return c === x[0]; }); });
+      if (easy && tryNo < 30) continue;
+      if (solvable(tubes, HARD ? 60000 : 20000)) return tubes;
+    }
+    return tubes;
+  }
+
+  /* ================= game state ================= */
+  var tubes = [], seen = [], history = [], picked = -1, busy = false, moves = 0, undosLeft = 0, extraUsed = false, levelStart = null;
+
+  function startLevel(n) {
+    S.level = n; save();
+    tubes = makeLevel(n);
+    levelStart = tubes.map(function (x) { return x.slice(); });
+    resetPlay();
+    $('lvl').textContent = 'Level ' + n;
+    L2.card.hide();
+  }
+  function resetPlay() {
+    tubes = levelStart.map(function (x) { return x.slice(); });
+    /* hidden layers: only the top layer of each sleeve shows at first (Level II) */
+    seen = tubes.map(function (x) { return x.map(function (c, i) { return !hiddenOn(S.level) || i === x.length - 1; }); });
+    history = []; picked = -1; busy = false; moves = 0;
+    undosLeft = HARD ? 5 : Infinity;
+    extraUsed = false;
+    render(true);
+  }
+
+  /* ================= sizing ================= */
+  function layout() {
+    var st = $('stage').getBoundingClientRect();
+    var n = tubes.length || 4;
+    var best = null;
+    /* try 1, 2 or 3 rows and keep the size that makes the sleeves biggest */
+    for (var rows = 1; rows <= 3; rows++) {
+      var perRow = Math.ceil(n / rows);
+      var twW = (st.width - 30) / (perRow * 1.45);
+      var thH = (st.height - 50) / (rows * 1.12);
+      var tw = Math.min(twW, thH / 3.6, 118);
+      if (!best || tw > best) best = tw;
+    }
+    var tw2 = Math.max(26, best);
+    document.documentElement.style.setProperty('--tw', tw2 + 'px');
+    document.documentElement.style.setProperty('--th', tw2 * 3.6 + 'px');
+  }
+  window.addEventListener('resize', layout);
+
+  /* ================= drawing the board ================= */
+  function isDone(x) { return x.length === CAP && x.every(function (c) { return c === x[0]; }); }
+
+  function render(full, grewIndex, grewCount) {
+    var board = $('board');
+    if (full || board.children.length !== tubes.length) {
+      board.innerHTML = '';
+      tubes.forEach(function (x, i) {
+        var el = document.createElement('div');
+        el.className = 'pop'; el.tabIndex = 0; el.setAttribute('role', 'button');
+        el.dataset.i = i;
+        el.innerHTML = '<div class="sleeve"><div class="fills"></div></div><div class="crimp"></div>';
+        board.appendChild(el);
+      });
+      layout();
+    }
+    Array.prototype.forEach.call(board.children, function (el, i) {
+      var x = tubes[i];
+      var fills = el.querySelector('.fills');
+      fills.innerHTML = '';
+      x.forEach(function (c, k) {
+        var f = FLAVORS[c];
+        var d = document.createElement('div');
+        d.style.height = (100 / CAP) + '%';
+        if (!seen[i][k]) { d.className = 'fill hidden'; }
+        else {
+          d.className = 'fill';
+          d.style.backgroundColor = f.color;
+          if (f.dark) d.style.color = 'rgba(42,34,56,.55)';
+          d.textContent = f.mark;
+        }
+        if (i === grewIndex && k >= x.length - grewCount) d.classList.add('grow');
+        fills.appendChild(d);
+      });
+      el.classList.toggle('up', i === picked);
+      el.classList.toggle('done', isDone(x));
+      var top = x.length ? FLAVORS[x[x.length - 1]].name : 'empty';
+      el.setAttribute('aria-label', 'Sleeve ' + (i + 1) + ', ' + x.length + ' of ' + CAP + ' full, top is ' + (x.length && seen[i][x.length - 1] ? top : x.length ? 'hidden' : 'empty') + (i === picked ? ', picked up' : ''));
+    });
+    $('undoBtn').disabled = !history.length || undosLeft <= 0;
+    $('undoCount').hidden = !HARD;
+    $('undoCount').textContent = HARD ? undosLeft : '';
+    $('addBtn').disabled = extraUsed;
+  }
+
+  /* ================= sounds ================= */
+  var snd = {
+    pick: function () { L2.sound.tone(520, 0.06, 'triangle', 0.07); },
+    pour: function (n) { for (var i = 0; i < n; i++) L2.sound.tone(380 + i * 90, 0.09, 'sine', 0.06, 0.12 + i * 0.07, 600 + i * 90); },
+    nope: function () { L2.sound.tone(200, 0.14, 'square', 0.04, 0, 150); },
+    done: function () { L2.sound.tune([784, 988, 1319], 0.08, 'triangle', 0.1); },
+    win: function () { L2.sound.tune([523, 659, 784, 1047, 1319, 1568], 0.11, 'triangle', 0.12); }
+  };
+
+  /* ================= moves ================= */
+  function topRun(x) {
+    if (!x.length) return 0;
+    var top = x[x.length - 1], run = 1;
+    while (run < x.length && x[x.length - 1 - run] === top) run++;
+    return run;
+  }
+  function canPour(a, b) {
+    var A = tubes[a], B = tubes[b];
+    if (!A.length || B.length >= CAP) return false;
+    if (isDone(A)) return false;
+    return !B.length || B[B.length - 1] === A[A.length - 1];
+  }
+
+  function tap(i) {
+    if (busy || L2.card.open()) return;
+    L2.sound.wake();
+    if (picked === -1) {
+      if (!tubes[i].length || isDone(tubes[i])) { shake(i); return; }
+      picked = i; snd.pick(); render();
+      return;
+    }
+    if (picked === i) { picked = -1; render(); return; }
+    if (!canPour(picked, i)) {
+      snd.nope(); shake(i);
+      /* tapping another full sleeve picks it up instead, which feels natural */
+      if (tubes[i].length && !isDone(tubes[i])) { picked = i; snd.pick(); }
+      else picked = -1;
+      render();
+      return;
+    }
+    pour(picked, i);
+  }
+
+  function shake(i) {
+    var el = $('board').children[i];
+    if (!el || !el.animate) return;
+    el.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 220 });
+  }
+
+  function pour(a, b) {
+    busy = true;
+    var A = tubes[a], B = tubes[b];
+    var amt = Math.min(topRun(A), CAP - B.length);
+    var color = FLAVORS[A[A.length - 1]].color;
+    var board = $('board');
+    var ea = board.children[a], eb = board.children[b];
+    var ra = ea.getBoundingClientRect(), rb = eb.getBoundingClientRect();
+    var left = rb.left > ra.left;
+    /* tip the sleeve over the other one */
+    var dx = (rb.left + rb.width / 2) - (ra.left + ra.width / 2) + (left ? -ra.width * 0.55 : ra.width * 0.55);
+    var dy = (rb.top - ra.top) - ra.height * 0.35;
+    ea.classList.add('pouring');
+    ea.style.transform = 'translate(' + dx + 'px,' + dy + 'px) rotate(' + (left ? 62 : -62) + 'deg)';
+    setTimeout(function () {
+      /* the stream of juice */
+      var stream = $('stream');
+      var mouthX = rb.left + rb.width / 2 - 4;
+      stream.style.left = mouthX + 'px';
+      stream.style.top = (rb.top - ra.height * 0.1) + 'px';
+      stream.style.height = (rb.height * 0.2 + rb.height * (1 - (B.length + amt) / CAP) * 0.8) + 'px';
+      stream.style.background = color;
+      stream.style.display = 'block';
+      /* move the layers */
+      history.push({ tubes: tubes.map(function (x) { return x.slice(); }), seen: seen.map(function (x) { return x.slice(); }) });
+      for (var m = 0; m < amt; m++) { B.push(A.pop()); seen[b].push(true); seen[a].pop(); }
+      if (A.length) seen[a][A.length - 1] = true;   /* a hidden layer gets revealed */
+      moves++;
+      picked = -1;
+      snd.pour(amt);
+      render(false, b, amt);
+      setTimeout(function () {
+        stream.style.display = 'none';
+        ea.style.transform = '';
+        setTimeout(function () {
+          ea.classList.remove('pouring');
+          busy = false;
+          afterMove(b);
+        }, 260);
+      }, 320);
+    }, 270);
+  }
+
+  function afterMove(b) {
+    if (isDone(tubes[b])) {
+      snd.done();
+      var name = FLAVORS[tubes[b][0]].name;
+      L2.toast(name + '!');
+      if (!HARD) KG.speak(name + '!');
+    }
+    if (tubes.every(function (x) { return !x.length || isDone(x); })) win();
+  }
+
+  function win() {
+    snd.win();
+    var next = S.level + 1;
+    S.level = next; save();
+    setTimeout(function () {
+      L2.card.show(
+        '<h2>All sorted!</h2>' +
+        '<p>Every flavor is in its own sleeve. You did it in ' + moves + ' moves.</p>' +
+        '<button class="btn" data-act="next">Level ' + next + '</button><br>' +
+        '<a class="btn alt" href="' + HOME + '">Home</a>'
+      );
+    }, 700);
+  }
+
+  /* ================= buttons ================= */
+  $('board').addEventListener('click', function (e) {
+    var el = e.target.closest('.pop');
+    if (el) tap(+el.dataset.i);
+  });
+  $('board').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var el = e.target.closest('.pop');
+    if (el) { e.preventDefault(); tap(+el.dataset.i); }
+  });
+  $('undoBtn').addEventListener('click', function () {
+    if (busy || !history.length || undosLeft <= 0) return;
+    var h = history.pop();
+    tubes = h.tubes; seen = h.seen; picked = -1;
+    undosLeft--; moves = Math.max(0, moves - 1);
+    L2.sound.tone(440, 0.08, 'sine', 0.06, 0, 300);
+    render(true);
+  });
+  $('addBtn').addEventListener('click', function () {
+    if (busy || extraUsed) return;
+    extraUsed = true;
+    tubes.push([]); seen.push([]);
+    history = history.map(function (h) { h.tubes.push([]); h.seen.push([]); return h; });
+    picked = -1;
+    L2.toast('An extra empty sleeve!');
+    render(true);
+  });
+  $('restartBtn').addEventListener('click', function () {
+    if (busy) return;
+    resetPlay();
+    L2.toast('Starting over');
+  });
+  $('card').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act]');
+    if (!b) return;
+    L2.sound.wake();
+    var act = b.getAttribute('data-act');
+    if (act === 'next' || act === 'play') startLevel(S.level);
+    else if (act === 'sound') { L2.sound.on = !L2.sound.on; b.textContent = L2.sound.on ? 'Sound: on' : 'Sound: off'; save(); }
+  });
+
+  /* ================= start ================= */
+  var lastTouch = Date.now();
+  document.addEventListener('pointerdown', function () { lastTouch = Date.now(); }, true);
+  function playing() { return !L2.card.open(); }
+  if (HARD) L2.playLog('pop-sort-2', playing, function () { return lastTouch; });
+  else KG.init({ game: 'pop-sort', isPlaying: playing, onBreak: function () {} });
+
+  tubes = makeLevel(S.level);
+  levelStart = tubes.map(function (x) { return x.slice(); });
+  resetPlay();
+  $('lvl').textContent = 'Level ' + S.level;
+  L2.card.show(
+    '<h2>' + (HARD ? 'Pop Sort II' : 'Pop Sort') + '</h2>' +
+    '<p>' + (HARD
+      ? 'Up to 12 flavors, hidden layers marked with a ?, and only 5 undos per level. Plan ahead!'
+      : 'Tap a freeze pop, then tap another to pour the top flavor in. A flavor can only go on the same flavor or into an empty sleeve. Give every flavor its own sleeve!') + '</p>' +
+    '<button class="btn" data-act="play">Play level ' + S.level + '</button><br>' +
+    '<button class="btn alt" data-act="sound">' + (L2.sound.on ? 'Sound: on' : 'Sound: off') + '</button>' +
+    '<a class="btn alt" href="' + HOME + '">Home</a>'
+  );
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  }
+})();
+</script>
+</body>
+</html>
