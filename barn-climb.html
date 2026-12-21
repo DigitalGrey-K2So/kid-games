@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Barn Climb</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#7A2E2E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+<style>
+/* Barn Climb: Mama Hen climbs the barn beams to rescue her chicks.
+   A sly fox at the top rolls hay bales down at her. Jump over them,
+   climb the ladders, and grab golden corn to peck bales apart.
+     barn-climb.html        kid mode (main page): slow bales, 5 hearts each level
+     barn-climb.html?l2=1   Level II mode: faster bales, bales that take ladders, fox kits, 3 lives */
+:root{
+  --ink:#2A2238;
+  --paper:#FFFDF6;
+  --barn:#7A2E2E;
+  --gold:#FFC93D;
+  --font-display:'Fredoka','Arial Rounded MT Bold','Trebuchet MS',sans-serif;
+  --font-body:'Nunito','Avenir Next','Segoe UI',sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{
+  background:var(--barn);color:var(--ink);font-family:var(--font-body);font-weight:700;
+  overflow:hidden;overscroll-behavior:none;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+#bar{
+  display:flex;align-items:center;gap:10px;
+  padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
+  background:#F2C94C;border-bottom:4px solid var(--ink);z-index:2;
+}
+#bar h1{flex:1;margin:0;font-family:var(--font-display);font-size:clamp(22px,4vw,32px);text-shadow:3px 3px 0 var(--paper);white-space:nowrap}
+.pill{
+  font-family:var(--font-display);font-weight:700;font-size:20px;white-space:nowrap;
+  background:var(--paper);border:4px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);padding:4px 12px;
+}
+.iconBtn{
+  width:50px;height:50px;display:grid;place-items:center;background:var(--paper);flex:0 0 auto;
+  border:4px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);cursor:pointer;padding:0;
+}
+.iconBtn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.iconBtn svg{width:26px;height:26px}
+#stage{position:relative;flex:1;min-height:0}
+#game{position:absolute;display:block;touch-action:none;border-radius:10px;box-shadow:0 0 0 4px var(--ink);background:#3B1F1F}
+
+/* ---------- touch controls ---------- */
+.pad{position:absolute;display:grid;gap:10px;touch-action:none}
+#dpad{grid-template-columns:repeat(3,var(--b));grid-template-rows:repeat(3,var(--b))}
+#dpad .up{grid-column:2;grid-row:1}
+#dpad .left{grid-column:1;grid-row:2}
+#dpad .right{grid-column:3;grid-row:2}
+#dpad .down{grid-column:2;grid-row:3}
+.ctl{
+  width:var(--b);height:var(--b);display:grid;place-items:center;padding:0;cursor:pointer;
+  background:var(--paper);border:4px solid var(--ink);border-radius:20px;box-shadow:0 5px 0 var(--ink);touch-action:none;
+}
+.ctl svg{width:55%;height:55%}
+.ctl.on{transform:translateY(4px);box-shadow:0 1px 0 var(--ink);background:#FFE7A0}
+#jump{
+  width:calc(var(--b) * 1.7);height:calc(var(--b) * 1.7);border-radius:50%;
+  font-family:var(--font-display);font-weight:700;font-size:calc(var(--b) * .38);color:var(--ink);background:var(--gold);
+}
+
+#cardWrap{position:absolute;inset:0;display:grid;place-items:center;background:rgba(42,34,56,.5);z-index:5;padding:16px}
+#cardWrap[hidden]{display:none}
+#card{
+  width:min(540px,100%);max-height:100%;overflow:auto;text-align:center;background:var(--paper);
+  border:5px solid var(--ink);border-radius:28px;box-shadow:0 8px 0 var(--ink);padding:22px 20px 24px;
+}
+#card h2{font-family:var(--font-display);font-size:clamp(28px,5vw,40px);margin:0 0 8px}
+#card p{font-size:18px;line-height:1.4;margin:0 0 14px}
+#card .how{text-align:left;font-size:17px;margin:0 0 14px;padding-left:22px;line-height:1.45}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:150px;margin:6px;
+  font-family:var(--font-display);font-weight:700;font-size:24px;color:var(--ink);
+  background:var(--gold);border:4px solid var(--ink);border-radius:20px;box-shadow:0 5px 0 var(--ink);
+  padding:12px 22px;cursor:pointer;text-decoration:none;
+}
+.btn.alt{background:var(--paper);font-size:20px;min-width:0}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+.levels{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:4px 0 12px}
+.levels button{
+  width:56px;height:56px;font-family:var(--font-display);font-weight:700;font-size:22px;color:var(--ink);
+  background:#FFE7A0;border:4px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);cursor:pointer;padding:0;
+}
+.levels button.on{background:var(--gold)}
+.levels button:disabled{opacity:.35;cursor:default}
+.seg{display:inline-flex;border:4px solid var(--ink);border-radius:18px;overflow:hidden;margin:2px 0 12px}
+.seg button{font-family:var(--font-display);font-weight:600;font-size:18px;color:var(--ink);background:var(--paper);border:0;padding:8px 14px;cursor:pointer}
+.seg button+button{border-left:3px solid var(--ink)}
+.seg button[aria-pressed="true"]{background:#FFE7A0}
+#l2toast{
+  position:fixed;left:50%;top:96px;transform:translate(-50%,-10px);opacity:0;pointer-events:none;z-index:9;
+  font-family:var(--font-display);font-weight:700;font-size:22px;background:var(--paper);
+  border:4px solid var(--ink);border-radius:18px;box-shadow:0 5px 0 var(--ink);padding:8px 18px;transition:opacity .2s,transform .2s;
+}
+#l2toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="bar">
+    <a id="homeBtn" class="iconBtn" href="index.html" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.5L12 4l8.5 7.5" fill="none" stroke="#2A2238" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 10v9.5h4.5v-5h3v5H18V10" fill="none" stroke="#2A2238" stroke-width="2.6" stroke-linejoin="round"/></svg></a>
+    <h1>Barn Climb</h1>
+    <div class="pill" id="lives" aria-label="Hearts">♥♥♥♥♥</div>
+    <div class="pill" id="score">0</div>
+    <div class="pill" id="lvl">Level 1</div>
+    <button id="pauseBtn" class="iconBtn" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5" fill="#2A2238"/><rect x="14" y="5" width="4" height="14" rx="1.5" fill="#2A2238"/></svg></button>
+  </div>
+  <div id="stage">
+    <canvas id="game" aria-label="Barn Climb. Use the arrow buttons to walk and climb, and the Jump button to hop over hay bales."></canvas>
+    <div id="dpad" class="pad" role="group" aria-label="Move">
+      <button class="ctl up" data-k="up" aria-label="Climb up"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7" fill="none" stroke="#2A2238" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="ctl left" data-k="left" aria-label="Walk left"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="#2A2238" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="ctl right" data-k="right" aria-label="Walk right"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="#2A2238" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="ctl down" data-k="down" aria-label="Climb down"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7" fill="none" stroke="#2A2238" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <div id="jumpPad" class="pad"><button id="jump" class="ctl" data-k="jump" aria-label="Jump">JUMP</button></div>
+    <div id="cardWrap" hidden><div id="card" role="dialog" aria-modal="true"></div></div>
+  </div>
+</div>
+
+<script src="lv2kit.js"></script>
+<script src="kidkit.js"></script>
+<script>
+(function () {
+  'use strict';
+  var M = L2.math, D = L2.draw, INK = D.INK;
+  var $ = function (id) { return document.getElementById(id); };
+  var KG = window.KG || { init: function () {}, hard: function () { return false; }, boost: function () { return 1; }, error: function () {}, banner: function () {}, speak: function () {} };
+
+  /* ================= mode ================= */
+  var HARD = /[?&]l2\b/.test(location.search);
+  var SAVE_KEY = HARD ? 'barnClimb2' : 'barnClimb';
+  var LEVEL_COUNT = HARD ? 10 : 6;
+  var HOME = HARD ? 'level2.html' : 'index.html';
+  $('homeBtn').href = HOME;
+  if (HARD) { document.title = 'Barn Climb II'; document.querySelector('#bar h1').textContent = 'Barn Climb II'; }
+
+  var S = L2.store.load(SAVE_KEY, null) || {};
+  S.best = S.best || 0;
+  S.high = S.high || 0;
+  S.speed = S.speed || 'medium';
+  if (typeof S.sound === 'boolean') L2.sound.on = S.sound;
+  function save() { L2.store.save(SAVE_KEY, { best: S.best, high: S.high, speed: S.speed, sound: L2.sound.on }); }
+
+  /* ================= the barn ================= */
+  /* The play field is 400 wide and 540 tall in game units, scaled to fit the screen. */
+  var W = 400, H = 540;
+  var floors, ladders, nest, corn, cart;
+  var level = 1;
+
+  function seeded(n) {
+    var a = n >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /* Each floor is a sloped beam. Bales roll downhill, drop off the low end,
+     and land on the floor below, which slopes the other way. */
+  function buildBarn(n) {
+    var r = seeded(n * 613 + (HARD ? 7 : 0));
+    var count = HARD ? (n < 4 ? 5 : 6) : (n < 3 ? 4 : 5);
+    var gap = (H - 120) / count;
+    floors = [];
+    for (var i = 0; i < count; i++) {
+      var baseY = H - 26 - i * gap;
+      /* which way bales roll on this floor: the fox stands top left and rolls right,
+         and each floor below rolls the other way */
+      var dir = (count - 1 - i) % 2 === 0 ? 1 : -1;
+      var x0 = 14, x1 = W - 14;
+      if (i > 0) { if (dir === 1) x1 = W - 44; else x0 = 44; }   /* leave room at the low end for bales to drop */
+      var tilt = i === 0 ? 6 : 12;
+      floors.push({ i: i, x0: x0, x1: x1, dir: dir, y0: baseY - (dir === 1 ? tilt / 2 : -tilt / 2), slope: dir * tilt / (W - 28) });
+    }
+    /* ladders between each pair of floors */
+    ladders = [];
+    for (var f = 0; f < count - 1; f++) {
+      var lo = floors[f], hi = floors[f + 1];
+      var a = Math.max(lo.x0, hi.x0) + 30, b = Math.min(lo.x1, hi.x1) - 30;
+      var xs = [];
+      var tries = 0;
+      var want = HARD && n >= 5 ? 1 + (r() < 0.5 ? 1 : 0) : 2;
+      while (xs.length < want && tries++ < 50) {
+        var x = Math.round(a + r() * (b - a));
+        if (xs.every(function (o) { return Math.abs(o - x) > 90; })) xs.push(x);
+      }
+      xs.forEach(function (x) { ladders.push({ x: x, lo: f, hi: f + 1 }); });
+    }
+    /* the nest with the chicks, up one short ladder from the top floor */
+    var top = floors[count - 1];
+    nest = { x: 230, y: floorY(top, 230) - 54, w: 90 };
+    ladders.push({ x: 262, lo: count - 1, hi: 'nest' });
+    /* golden corn on two floors */
+    corn = [];
+    [1, count - 2].forEach(function (fi, k) {
+      if (fi < 1 || fi >= count - 1) return;
+      var fl = floors[fi];
+      var cx = k ? fl.x0 + 60 : fl.x1 - 60;
+      corn.push({ x: cx, f: fi, taken: false });
+    });
+    cart = { x: floors[0].dir === -1 ? 34 : W - 34 };
+  }
+  function floorY(fl, x) { return fl.y0 + (x - 14) * fl.slope; }
+
+  /* ================= speed and difficulty ================= */
+  function baleSpeed() {
+    if (HARD) return (70 + level * 6) * KG.boost();
+    return ({ slow: 42, medium: 54, fast: 66 }[S.speed] || 54) * KG.boost();
+  }
+  function throwEvery() {
+    if (HARD) return Math.max(1.3, 2.6 - level * 0.13);
+    return ({ slow: 4.2, medium: 3.4, fast: 2.7 }[S.speed] || 3.4) - level * 0.12;
+  }
+  function ladderChance() { return HARD ? 0.25 + level * 0.02 : 0.1; }
+
+  /* ================= state ================= */
+  var hen, bales, kits, floats = L2.floats(), puffs, fox, state = 'menu', lives, score = 0, power = 0, kitTimer = 0, flash = 0;
+
+  function startLevel(n, keepScore) {
+    level = n;
+    buildBarn(n);
+    lives = HARD ? 3 : 5;
+    if (!keepScore) score = 0;
+    resetHen();
+    bales = []; kits = []; puffs = [];
+    fox = { t: 1.2, throwing: 0 };
+    kitTimer = 6;
+    power = 0;
+    state = 'play';
+    $('lvl').textContent = 'Level ' + n;
+    hud();
+    L2.card.hide();
+    loop.paused = false;
+  }
+  function resetHen() {
+    var f0 = floors[0];
+    var sx = f0.dir === -1 ? W - 40 : 40;   /* start at the high end, away from the hay cart */
+    hen = { x: sx, y: floorY(f0, sx), f: 0, vy: 0, air: false, climb: null, face: f0.dir === -1 ? -1 : 1, walk: 0, safe: 2, hurt: 0 };
+  }
+  function hud() {
+    $('lives').textContent = '♥'.repeat(Math.max(0, lives)) || '♡';
+    $('score').textContent = score;
+  }
+
+  /* ================= controls ================= */
+  var keys = { left: false, right: false, up: false, down: false, jump: false };
+  var jumpPressed = false;
+  document.querySelectorAll('.ctl').forEach(function (b) {
+    var k = b.getAttribute('data-k');
+    function on(e) { e.preventDefault(); L2.sound.wake(); keys[k] = true; if (k === 'jump') jumpPressed = true; b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (err) {} }
+    function off() { keys[k] = false; b.classList.remove('on'); }
+    b.addEventListener('pointerdown', on);
+    b.addEventListener('pointerup', off);
+    b.addEventListener('pointercancel', off);
+    b.addEventListener('lostpointercapture', off);
+    b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  });
+  var KEYMAP = { ArrowLeft: 'left', a: 'left', ArrowRight: 'right', d: 'right', ArrowUp: 'up', w: 'up', ArrowDown: 'down', s: 'down', ' ': 'jump' };
+  window.addEventListener('keydown', function (e) {
+    var k = KEYMAP[e.key]; if (!k) return;
+    e.preventDefault(); L2.sound.wake();
+    if (k === 'jump' && !keys.jump) jumpPressed = true;
+    keys[k] = true;
+  });
+  window.addEventListener('keyup', function (e) { var k = KEYMAP[e.key]; if (k) keys[k] = false; });
+
+  /* ================= sounds ================= */
+  var snd = {
+    step: function () { L2.sound.tone(180, 0.03, 'square', 0.02); },
+    jump: function () { L2.sound.tone(400, 0.14, 'square', 0.05, 0, 800); },
+    over: function () { L2.sound.tone(1047, 0.07, 'triangle', 0.07); L2.sound.tone(1319, 0.09, 'triangle', 0.07, 0.07); },
+    climb: function () { L2.sound.tone(520, 0.03, 'triangle', 0.03); },
+    hit: function () { L2.sound.tune([392, 330, 262, 196], 0.1, 'sawtooth', 0.06); },
+    roll: function () { L2.sound.tone(120, 0.12, 'triangle', 0.05, 0, 90); },
+    corn: function () { L2.sound.tune([660, 880, 1100, 1320], 0.06, 'square', 0.05); },
+    peck: function () { L2.sound.tone(900, 0.05, 'square', 0.06); L2.sound.tone(300, 0.1, 'triangle', 0.06, 0.04); },
+    win: function () { L2.sound.tune([523, 659, 784, 1047, 784, 1047, 1319], 0.1, 'triangle', 0.12); }
+  };
+
+  /* ================= the hen ================= */
+  var stepT = 0;
+  function ladderAt(x, floorIndex, goingUp) {
+    for (var i = 0; i < ladders.length; i++) {
+      var l = ladders[i];
+      if (Math.abs(l.x - x) > 9) continue;
+      if (goingUp && l.lo === floorIndex) return l;
+      if (!goingUp && l.hi === floorIndex) return l;
+    }
+    return null;
+  }
+  function ladderTopY(l) { return l.hi === 'nest' ? nest.y : floorY(floors[l.hi], l.x); }
+  function ladderBottomY(l) { return floorY(floors[l.lo], l.x); }
+
+  function updateHen(dt) {
+    var h = hen;
+    h.safe = Math.max(0, h.safe - dt);
+    var walkSpeed = HARD ? 78 : 66;
+
+    /* on a ladder */
+    if (h.climb) {
+      var l = h.climb;
+      var dy = (keys.up ? -1 : 0) + (keys.down ? 1 : 0);
+      h.y += dy * 50 * dt;
+      if (dy) { stepT -= dt; if (stepT <= 0) { snd.climb(); stepT = 0.16; } h.walk += dt * 10; }
+      var top = ladderTopY(l), bot = ladderBottomY(l);
+      if (h.y <= top) {
+        if (l.hi === 'nest') { winLevel(); return; }
+        h.y = top; h.f = l.hi; h.climb = null;
+      } else if (h.y >= bot) { h.y = bot; h.f = l.lo; h.climb = null; }
+      jumpPressed = false;
+      return;
+    }
+
+    /* walking */
+    var fl = floors[h.f];
+    var mx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    if (mx) { h.face = mx; h.walk += dt * 12; }
+    if (!h.air) {
+      h.x += mx * walkSpeed * dt;
+      h.x = M.clamp(h.x, fl.x0 + 6, fl.x1 - 6);
+      h.y = floorY(fl, h.x);
+      if (mx) { stepT -= dt; if (stepT <= 0) { snd.step(); stepT = 0.2; } }
+      /* start climbing */
+      if (keys.up) { var up = ladderAt(h.x, h.f, true); if (up) { h.climb = up; h.x = up.x; return; } }
+      if (keys.down) { var dn = ladderAt(h.x, h.f, false); if (dn) { h.climb = dn; h.x = dn.x; return; } }
+      if (jumpPressed) {
+        h.air = true; h.vy = -175; h.jx = mx * walkSpeed; h.jumpId = (h.jumpId || 0) + 1;
+        snd.jump();
+      }
+    } else {
+      /* in the air: keep the sideways speed from the start of the jump */
+      h.x = M.clamp(h.x + h.jx * dt, fl.x0 + 6, fl.x1 - 6);
+      h.vy += 560 * dt;
+      h.y += h.vy * dt;
+      var g = floorY(fl, h.x);
+      if (h.y >= g && h.vy > 0) { h.y = g; h.air = false; }
+    }
+    jumpPressed = false;
+
+    /* golden corn */
+    corn.forEach(function (c) {
+      if (c.taken || c.f !== h.f) return;
+      if (Math.abs(c.x - h.x) < 14 && Math.abs(floorY(floors[c.f], c.x) - h.y) < 22) {
+        c.taken = true; power = HARD ? 6 : 8;
+        snd.corn();
+        floats.add(c.x, h.y - 30, 'Peck power!', '#FFC93D', 18);
+      }
+    });
+  }
+
+  /* ================= hay bales ================= */
+  function throwBale() {
+    var top = floors[floors.length - 1];
+    var x = 70;
+    bales.push({ x: x, y: floorY(top, x) - 9, f: top.i, dir: 1, mode: 'roll', vy: 0, spin: 0, r: 9, ladderCheck: -1 });
+    snd.roll();
+  }
+  function updateBales(dt) {
+    var sp = baleSpeed();
+    for (var i = bales.length - 1; i >= 0; i--) {
+      var b = bales[i];
+      b.spin += dt * (b.dir || 1) * sp / b.r;
+      if (b.mode === 'roll') {
+        var fl = floors[b.f];
+        b.x += b.dir * sp * dt;
+        b.y = floorY(fl, b.x) - b.r;
+        /* maybe roll down a ladder */
+        if (b.f > 0) {
+          for (var k = 0; k < ladders.length; k++) {
+            var l = ladders[k];
+            if (l.hi !== b.f || Math.abs(l.x - b.x) > 3 || b.ladderCheck === k) continue;
+            b.ladderCheck = k;
+            var chance = ladderChance();
+            if (HARD && hen.f < b.f && Math.abs(hen.x - l.x) < 80) chance += 0.2;   /* sneaky fox aims a little */
+            if (Math.random() < chance) { b.mode = 'ladder'; b.x = l.x; b.target = l.lo; }
+          }
+        }
+        /* off the low end: fall */
+        if (b.x > fl.x1 || b.x < fl.x0) {
+          if (b.f === 0) { bales.splice(i, 1); continue; }   /* rolls into the hay cart */
+          b.mode = 'fall'; b.vy = 0; b.target = b.f - 1;
+        }
+      } else if (b.mode === 'fall' || b.mode === 'ladder') {
+        if (b.mode === 'ladder') b.y += 60 * dt;
+        else { b.vy += 500 * dt; b.y += b.vy * dt; b.x += b.dir * 30 * dt; }
+        var below = floors[b.target];
+        var gy = floorY(below, M.clamp(b.x, below.x0, below.x1)) - b.r;
+        if (b.y >= gy) {
+          b.y = gy; b.f = b.target; b.mode = 'roll'; b.ladderCheck = -1;
+          b.x = M.clamp(b.x, below.x0 + 2, below.x1 - 2);
+          b.dir = below.dir;
+          puffs.push({ x: b.x, y: b.y + b.r, t: 0, c: '#F2D27A' });
+        }
+      }
+
+      /* hits and jumps */
+      if (state !== 'play') continue;
+      var dx = b.x - hen.x, dy = (b.y) - (hen.y - 10);
+      var reach = HARD ? 15 : 12;   /* the kid version forgives near misses */
+      if (power > 0 && !hen.climb && Math.abs(dx) < 22 && Math.abs(dy) < 22) {
+        bales.splice(i, 1);
+        score += 300; floats.add(b.x, b.y - 16, '+300', '#FFC93D', 18);
+        for (var p = 0; p < 6; p++) puffs.push({ x: b.x + M.rnd(-10, 10), y: b.y + M.rnd(-8, 8), t: -p * 0.03, c: '#F2D27A' });
+        snd.peck(); hud();
+        continue;
+      }
+      if (Math.abs(dx) < reach && Math.abs(dy) < reach && hen.safe <= 0) { hurtHen(); return; }   /* the bale list may have been cleared */
+      /* jumped clean over a bale */
+      if (hen.air && b.jumpedBy !== hen.jumpId && Math.abs(dx) < 10 && hen.y < b.y - 6 && b.f === hen.f) {
+        b.jumpedBy = hen.jumpId;
+        score += 100; floats.add(hen.x, hen.y - 34, '+100', '#FFFFFF', 18);
+        snd.over(); hud();
+      }
+    }
+  }
+
+  /* ================= fox kits (Level II from level 3) ================= */
+  function updateKits(dt) {
+    if (!HARD || level < 3) return;
+    kitTimer -= dt;
+    if (kitTimer <= 0 && kits.length < Math.min(3, Math.floor(level / 3) + 1)) {
+      kitTimer = 9 - Math.min(5, level * 0.4);
+      kits.push({ x: cart.x, f: 0, dir: cart.x < W / 2 ? 1 : -1, climb: null, y: floorY(floors[0], cart.x), turn: 2 + Math.random() * 3, walk: 0 });
+      puffs.push({ x: cart.x, y: floorY(floors[0], cart.x) - 10, t: 0, c: '#FF9A3D' });
+    }
+    kits.forEach(function (k) {
+      k.walk += dt * 10;
+      if (k.climb) {
+        k.y -= 34 * dt;
+        var top = floorY(floors[k.climb.hi], k.x);
+        if (k.y <= top) { k.y = top; k.f = k.climb.hi; k.climb = null; }
+      } else {
+        var fl = floors[k.f];
+        k.x += k.dir * 34 * dt;
+        if (k.x < fl.x0 + 8 || k.x > fl.x1 - 8) { k.dir *= -1; k.x = M.clamp(k.x, fl.x0 + 8, fl.x1 - 8); }
+        k.y = floorY(fl, k.x);
+        k.turn -= dt;
+        if (k.turn <= 0) { k.turn = 2 + Math.random() * 4; if (Math.random() < 0.4) k.dir *= -1; }
+        /* sometimes climb up toward the hen */
+        var l = ladderAt(k.x, k.f, true);
+        if (l && l.hi !== 'nest' && Math.random() < (hen.f > k.f ? 0.04 : 0.008)) { k.climb = l; k.x = l.x; }
+      }
+      if (state === 'play' && hen.safe <= 0 && Math.abs(k.x - hen.x) < 13 && Math.abs(k.y - hen.y) < 16) {
+        if (power > 0) { k.gone = true; score += 500; floats.add(k.x, k.y - 20, '+500', '#FFC93D', 18); snd.peck(); hud(); }
+        else { hurtHen(); k.hitHen = true; }
+      }
+    });
+    kits = kits.filter(function (k) { return !k.gone; });
+  }
+
+  /* ================= getting hit ================= */
+  function hurtHen() {
+    lives--; hud();
+    snd.hit();
+    KG.error();
+    flash = 0.4;
+    for (var p = 0; p < 10; p++) puffs.push({ x: hen.x + M.rnd(-12, 12), y: hen.y - 10 + M.rnd(-10, 10), t: -p * 0.02, c: '#FFFFFF' });
+    if (lives <= 0) { loseLevel(); return; }
+    if (HARD) {
+      /* Level II: back to the start, and the barn is cleared */
+      bales = []; kits = []; resetHen();
+    } else {
+      /* kid mode: stay put, clear the nearby bales, and blink safely for a bit */
+      bales = bales.filter(function (b) { return b.f !== hen.f && Math.abs(b.y - hen.y) > 40; });
+      hen.safe = 2.2; hen.air = false; hen.climb = null;
+      hen.y = floorY(floors[hen.f], hen.x);
+    }
+  }
+
+  /* ================= win and lose ================= */
+  function winLevel() {
+    state = 'won';
+    score += 1000 + (HARD ? level * 200 : 0);
+    S.best = Math.max(S.best, level);
+    S.high = Math.max(S.high, score);
+    save(); hud();
+    snd.win();
+    if (!HARD) KG.speak('You saved the chicks!');
+    setTimeout(function () {
+      var last = level >= LEVEL_COUNT;
+      L2.card.show(
+        '<h2>' + (last ? 'Every chick is safe!' : 'You saved the chicks!') + '</h2>' +
+        '<p>The fox ran off with his tail between his legs. Score: ' + score + (HARD ? ' &middot; Best: ' + S.high : '') + '</p>' +
+        (last ? '<button class="btn" data-act="level" data-n="1">Play again</button>'
+              : '<button class="btn" data-act="next" data-n="' + (level + 1) + '">Level ' + (level + 1) + '</button>') + '<br>' +
+        '<button class="btn alt" data-act="menu">Pick a level</button>' +
+        '<a class="btn alt" href="' + HOME + '">Home</a>'
+      );
+    }, 1400);
+  }
+  function loseLevel() {
+    state = 'lost';
+    S.high = Math.max(S.high, score); save();
+    setTimeout(function () {
+      L2.card.show(
+        '<h2>' + (HARD ? 'The fox got you!' : 'Oh no, out of hearts!') + '</h2>' +
+        '<p>' + (HARD ? 'Score: ' + score + '. Jump over bales, watch for bales coming down the ladders, and grab the golden corn.' : 'Try again! Tap JUMP to hop over the hay bales.') + '</p>' +
+        '<button class="btn" data-act="level" data-n="' + level + '">Try again</button><br>' +
+        '<a class="btn alt" href="' + HOME + '">Home</a>'
+      );
+    }, 1000);
+  }
+
+  /* ================= update ================= */
+  function update(dt) {
+    puffs.forEach(function (p) { p.t += dt * 2; });
+    puffs = puffs.filter(function (p) { return p.t < 1; });
+    floats.update(dt);
+    flash = Math.max(0, flash - dt);
+    if (state === 'won') { hen.walk += dt * 6; return; }
+    if (state !== 'play') return;
+    power = Math.max(0, power - dt);
+    fox.t -= dt;
+    fox.throwing = Math.max(0, fox.throwing - dt);
+    if (fox.t <= 0) { fox.t = throwEvery() * M.rnd(0.75, 1.25); fox.throwing = 0.5; setTimeout(function () { if (state === 'play') throwBale(); }, 350); }
+    updateHen(dt);
+    if (state !== 'play') return;
+    updateBales(dt);
+    updateKits(dt);
+  }
+
+  /* ================= drawing ================= */
+  var scr = L2.screen($('game'));
+  var ctx = scr.ctx;
+
+  function layout() {
+    var st = $('stage').getBoundingClientRect();
+    var land = st.width > st.height * 1.05;
+    var b = Math.round(M.clamp(Math.min(st.width, st.height) * (land ? 0.095 : 0.085), 48, 82));
+    document.documentElement.style.setProperty('--b', b + 'px');
+    var padW = b * 3 + 20, padH = b * 3 + 20;
+    var availW = land ? st.width - padW * 2 - 30 : st.width - 20;
+    var availH = land ? st.height - 20 : st.height - padH - 30;
+    var k = Math.min(availW / W, availH / H);
+    var cw = Math.floor(W * k), ch = Math.floor(H * k);
+    var cv = $('game');
+    cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
+    cv.style.left = Math.round((st.width - cw) / 2) + 'px';
+    cv.style.top = land ? Math.round((st.height - ch) / 2) + 'px' : '10px';
+    var dp = $('dpad').style, jp = $('jumpPad').style;
+    if (land) {
+      dp.left = '16px'; dp.bottom = '16px'; dp.top = 'auto';
+      jp.right = '22px'; jp.bottom = '30px'; jp.left = 'auto'; jp.top = 'auto';
+    } else {
+      dp.left = '16px'; dp.bottom = '12px'; dp.top = 'auto';
+      jp.right = '26px'; jp.bottom = Math.round(b * 0.5) + 'px'; jp.left = 'auto'; jp.top = 'auto';
+    }
+    /* size the drawing surface to match, sharp on Retina screens */
+    scr.dpr = Math.min(2, window.devicePixelRatio || 1);
+    scr.w = cw; scr.h = ch;
+    cv.width = Math.round(cw * scr.dpr); cv.height = Math.round(ch * scr.dpr);
+  }
+  window.addEventListener('resize', layout);
+  window.addEventListener('orientationchange', function () { setTimeout(layout, 200); });
+
+  /* barn wall planks, drawn once into a picture so each frame is cheap */
+  var bgCache = null;
+  function drawBackdrop() {
+    ctx.fillStyle = '#8E3434'; ctx.fillRect(0, 0, W, H);
+    for (var x = 0; x < W; x += 28) {
+      ctx.fillStyle = (x / 28) % 2 ? '#863030' : '#933838';
+      ctx.fillRect(x, 0, 28, H);
+      ctx.strokeStyle = 'rgba(0,0,0,.18)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    }
+    /* a round window with moonlight */
+    ctx.fillStyle = '#1E2A4A'; D.ell(ctx, 340, 70, 30, 30); ctx.fill();
+    ctx.strokeStyle = '#F4EBD8'; ctx.lineWidth = 6; ctx.stroke();
+    ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(310, 70); ctx.lineTo(370, 70); ctx.moveTo(340, 40); ctx.lineTo(340, 100); ctx.stroke();
+    ctx.fillStyle = '#FFF3C4'; D.ell(ctx, 350, 60, 8, 8); ctx.fill();
+  }
+
+  function drawFloor(fl) {
+    var ya = floorY(fl, fl.x0), yb = floorY(fl, fl.x1);
+    ctx.fillStyle = '#C98A4B'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(fl.x0, ya); ctx.lineTo(fl.x1, yb); ctx.lineTo(fl.x1, yb + 10); ctx.lineTo(fl.x0, ya + 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+    /* wood grain and nail heads */
+    ctx.strokeStyle = 'rgba(90,50,20,.45)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(fl.x0 + 4, ya + 5); ctx.lineTo(fl.x1 - 4, yb + 5); ctx.stroke();
+    ctx.fillStyle = '#5A3A22';
+    for (var x = fl.x0 + 14; x < fl.x1; x += 34) { D.ell(ctx, x, floorY(fl, x) + 5, 1.8, 1.8); ctx.fill(); }
+  }
+  function drawLadder(l) {
+    var top = ladderTopY(l), bot = ladderBottomY(l);
+    ctx.strokeStyle = '#F2D27A'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(l.x - 8, top); ctx.lineTo(l.x - 8, bot); ctx.moveTo(l.x + 8, top); ctx.lineTo(l.x + 8, bot); ctx.stroke();
+    ctx.lineWidth = 2.5;
+    for (var y = top + 6; y < bot - 2; y += 9) { ctx.beginPath(); ctx.moveTo(l.x - 8, y); ctx.lineTo(l.x + 8, y); ctx.stroke(); }
+  }
+  function drawNest(clock) {
+    /* the loft platform */
+    ctx.fillStyle = '#C98A4B'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
+    ctx.fillRect(nest.x, nest.y, nest.w, 10); ctx.strokeRect(nest.x, nest.y, nest.w, 10);
+    /* straw nest */
+    ctx.fillStyle = '#E8C25A';
+    D.ell(ctx, nest.x + 30, nest.y - 4, 24, 9); ctx.fill(); ctx.stroke();
+    /* three chicks peeping */
+    for (var i = 0; i < 3; i++) {
+      var cx = nest.x + 16 + i * 14, hop = Math.abs(Math.sin(clock * 6 + i)) * 3;
+      ctx.fillStyle = '#FFE14D';
+      D.ell(ctx, cx, nest.y - 12 - hop, 7, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = INK; D.ell(ctx, cx + 2, nest.y - 14 - hop, 1.2, 1.2); ctx.fill();
+      ctx.fillStyle = '#FF8A2A';
+      ctx.beginPath(); ctx.moveTo(cx + 6, nest.y - 13 - hop); ctx.lineTo(cx + 10, nest.y - 11 - hop); ctx.lineTo(cx + 6, nest.y - 9 - hop); ctx.fill();
+    }
+    if (state === 'play' && Math.floor(clock * 2) % 2 === 0) {
+      ctx.font = '700 12px Fredoka, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#FFFDF6'; ctx.fillText('peep!', nest.x + 30, nest.y - 30);
+    }
+  }
+  function drawCart() {
+    var x = cart.x, y = floorY(floors[0], x);
+    ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
+    ctx.fillStyle = '#6B4226';
+    ctx.fillRect(x - 20, y - 26, 40, 22); ctx.strokeRect(x - 20, y - 26, 40, 22);
+    ctx.fillStyle = '#F2D27A';
+    D.ell(ctx, x, y - 27, 18, 8); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#3A3A3A';
+    D.ell(ctx, x - 12, y - 3, 5, 5); ctx.fill(); D.ell(ctx, x + 12, y - 3, 5, 5); ctx.fill();
+  }
+  function drawFox(clock) {
+    var top = floors[floors.length - 1];
+    var x = 40, y = floorY(top, x);
+    var lean = fox.throwing > 0 ? 0.3 : Math.sin(clock * 2) * 0.05;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(lean);
+    ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
+    /* bushy tail */
+    ctx.fillStyle = '#FF8A3D';
+    ctx.beginPath(); ctx.moveTo(-8, -14); ctx.quadraticCurveTo(-30, -18 + Math.sin(clock * 4) * 4, -26, -40); ctx.quadraticCurveTo(-14, -30, -4, -22); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#FFFFFF'; D.ell(ctx, -26, -38, 4, 4); ctx.fill();
+    /* body */
+    ctx.fillStyle = '#FF8A3D';
+    D.rrect(ctx, -12, -34, 24, 32, 10); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#FFFFFF'; D.ell(ctx, 2, -18, 7, 10); ctx.fill();
+    /* head with pointy ears and a sly grin */
+    ctx.fillStyle = '#FF8A3D';
+    ctx.beginPath(); ctx.moveTo(-10, -44); ctx.lineTo(-8, -58); ctx.lineTo(-1, -48); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(10, -44); ctx.lineTo(10, -58); ctx.lineTo(3, -48); ctx.fill(); ctx.stroke();
+    D.ell(ctx, 2, -42, 13, 11); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath(); ctx.moveTo(4, -40); ctx.lineTo(20, -38); ctx.lineTo(4, -33); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = INK; D.ell(ctx, 20, -38, 2.4, 2.2); ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-1, -46); ctx.lineTo(5, -45); ctx.moveTo(8, -46); ctx.lineTo(13, -45); ctx.stroke();
+    ctx.restore();
+    /* a waiting bale at his feet */
+    if (fox.throwing <= 0) drawBale({ x: 62, y: y - 9, r: 9, spin: 0 });
+  }
+  function drawBale(b) {
+    ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.spin);
+    ctx.fillStyle = '#E8C25A'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+    D.ell(ctx, 0, 0, b.r, b.r); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#B88A2E'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(0, 0, b.r * 0.6, 0, Math.PI * 1.6); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, b.r * 0.25, 0, Math.PI * 1.4); ctx.stroke();
+    ctx.strokeStyle = '#C0392B'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-b.r, 0); ctx.lineTo(b.r, 0); ctx.stroke();
+    ctx.restore();
+  }
+  function drawHen(clock) {
+    var h = hen;
+    if (h.safe > 0 && Math.floor(clock * 12) % 2 === 0) return;
+    var x = h.x, y = h.y;
+    var bob = h.walk ? Math.abs(Math.sin(h.walk)) * 1.5 : 0;
+    ctx.save(); ctx.translate(x, y - bob);
+    if (!h.climb) ctx.scale(h.face, 1);
+    ctx.strokeStyle = INK; ctx.lineWidth = 2;
+    /* legs */
+    ctx.strokeStyle = '#FF8A2A'; ctx.lineWidth = 2.2;
+    var step = Math.sin(h.walk) * 3;
+    ctx.beginPath(); ctx.moveTo(-3, -6); ctx.lineTo(-3 + step, 0); ctx.moveTo(3, -6); ctx.lineTo(3 - step, 0); ctx.stroke();
+    ctx.strokeStyle = INK; ctx.lineWidth = 2;
+    /* body */
+    ctx.fillStyle = power > 0 ? (Math.floor(clock * 10) % 2 ? '#FFE38A' : '#FFFFFF') : '#FFFFFF';
+    D.ell(ctx, 0, -13, 11, 9); ctx.fill(); ctx.stroke();
+    /* tail feathers */
+    ctx.beginPath(); ctx.moveTo(-9, -16); ctx.lineTo(-15, -24); ctx.lineTo(-11, -14); ctx.closePath(); ctx.fill(); ctx.stroke();
+    /* wing */
+    ctx.fillStyle = '#EDE6DA'; D.ell(ctx, -1, -12, 6, 4); ctx.fill(); ctx.stroke();
+    /* head */
+    ctx.fillStyle = '#FFFFFF'; D.ell(ctx, 8, -22, 6, 6); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#E8243C';
+    D.ell(ctx, 7, -29, 3, 3); ctx.fill(); D.ell(ctx, 10, -28, 2.5, 2.5); ctx.fill();
+    ctx.fillStyle = '#FFB020';
+    ctx.beginPath(); ctx.moveTo(13, -23); ctx.lineTo(18, -21); ctx.lineTo(13, -19); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = INK; D.ell(ctx, 9, -23, 1.3, 1.3); ctx.fill();
+    ctx.restore();
+  }
+  function drawKit(k, clock) {
+    ctx.save(); ctx.translate(k.x, k.y); ctx.scale(k.dir, 1);
+    ctx.strokeStyle = INK; ctx.lineWidth = 2;
+    ctx.fillStyle = '#FF9A3D';
+    var b = Math.abs(Math.sin(k.walk)) * 1.5;
+    D.ell(ctx, 0, -7 - b, 9, 6); ctx.fill(); ctx.stroke();
+    D.ell(ctx, 8, -12 - b, 5, 5); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(6, -16 - b); ctx.lineTo(7, -21 - b); ctx.lineTo(10, -16 - b); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = INK; D.ell(ctx, 10, -12 - b, 1.2, 1.2); ctx.fill();
+    ctx.fillStyle = '#FF9A3D';
+    ctx.beginPath(); ctx.moveTo(-8, -8 - b); ctx.quadraticCurveTo(-16, -12, -14, -18 - b); ctx.lineTo(-6, -10 - b); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  function drawCorn(c, clock) {
+    if (c.taken) return;
+    var y = floorY(floors[c.f], c.x) - 12 + Math.sin(clock * 3) * 2;
+    ctx.strokeStyle = INK; ctx.lineWidth = 2;
+    ctx.fillStyle = '#7CC44E';
+    ctx.beginPath(); ctx.moveTo(c.x - 7, y + 8); ctx.quadraticCurveTo(c.x - 9, y - 4, c.x - 2, y - 8); ctx.lineTo(c.x, y + 8); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#FFC93D';
+    D.ell(ctx, c.x + 1, y - 2, 5, 9); ctx.fill(); ctx.stroke();
+    ctx.globalAlpha = 0.5 + 0.5 * Math.sin(clock * 6);
+    ctx.fillStyle = '#FFFFFF'; D.ell(ctx, c.x + 6, y - 10, 2, 2); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  function draw() {
+    var clock = loop ? loop.time : 0;
+    scr.begin();
+    if (!floors) return;
+    var k = scr.w / W;
+    ctx.save(); ctx.scale(k, k);
+    drawBackdrop();
+    floors.forEach(drawFloor);
+    ladders.forEach(drawLadder);
+    drawNest(clock);
+    drawCart();
+    corn.forEach(function (c) { drawCorn(c, clock); });
+    drawFox(clock);
+    kits.forEach(function (kt) { drawKit(kt, clock); });
+    bales.forEach(drawBale);
+    drawHen(clock);
+    puffs.forEach(function (p) {
+      if (p.t < 0) return;
+      ctx.globalAlpha = 1 - p.t; ctx.fillStyle = p.c;
+      D.ell(ctx, p.x, p.y - p.t * 16, 3 + p.t * 8, 3 + p.t * 8); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    floats.draw(ctx);
+    if (power > 0) {
+      ctx.fillStyle = '#FFC93D'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+      D.rrect(ctx, 10, 10, 80 * power / (HARD ? 6 : 8), 8, 4); ctx.fill(); ctx.stroke();
+    }
+    if (flash > 0) { ctx.fillStyle = 'rgba(255,80,80,' + flash * 0.6 + ')'; ctx.fillRect(0, 0, W, H); }
+    ctx.restore();
+  }
+
+  /* ================= cards ================= */
+  function levelButtons() {
+    var h = '<div class="levels" role="group" aria-label="Pick a level">';
+    for (var n = 1; n <= LEVEL_COUNT; n++) {
+      var open = n <= S.best + 1;
+      h += '<button data-act="level" data-n="' + n + '"' + (open ? '' : ' disabled') + (n === Math.min(LEVEL_COUNT, S.best + 1) ? ' class="on"' : '') + '>' + n + '</button>';
+    }
+    return h + '</div>';
+  }
+  function speedButtons() {
+    if (HARD) return '';
+    return '<div class="seg" role="group" aria-label="Speed">' + ['slow', 'medium', 'fast'].map(function (k) {
+      return '<button data-act="speed" data-k="' + k + '" aria-pressed="' + (S.speed === k) + '">' + k.charAt(0).toUpperCase() + k.slice(1) + '</button>';
+    }).join('') + '</div><br>';
+  }
+  function showStart() {
+    state = 'menu';
+    L2.card.show(
+      '<h2>' + (HARD ? 'Barn Climb II' : 'Barn Climb') + '</h2>' +
+      '<p>The sly fox stole Mama Hen\'s chicks and hid them up in the barn loft. Climb up and bring them home!</p>' +
+      '<ul class="how"><li>Arrows walk and climb ladders.</li><li>JUMP hops over rolling hay bales.</li><li>Golden corn gives you peck power to smash bales.</li>' +
+      (HARD ? '<li>Bales can roll down ladders, and fox kits sneak out of the hay cart.</li>' : '') + '</ul>' +
+      speedButtons() + levelButtons() +
+      (HARD && S.high ? '<p>Best score: ' + S.high + '</p>' : '') +
+      '<a class="btn alt" href="' + HOME + '">Home</a>'
+    );
+  }
+  function showPause() {
+    if (state !== 'play') return;
+    state = 'paused';
+    loop.paused = true;
+    for (var k in keys) keys[k] = false;
+    document.querySelectorAll('.ctl').forEach(function (b) { b.classList.remove('on'); });
+    L2.card.show(
+      '<h2>Paused</h2>' +
+      '<button class="btn" data-act="resume">Keep playing</button><br>' +
+      '<button class="btn alt" data-act="level" data-n="' + level + '">Start this level over</button>' +
+      '<button class="btn alt" data-act="sound">' + (L2.sound.on ? 'Sound: on' : 'Sound: off') + '</button><br>' +
+      '<button class="btn alt" data-act="menu">Pick a level</button>' +
+      '<a class="btn alt" href="' + HOME + '">Home</a>'
+    );
+  }
+  $('card').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-act]');
+    if (!b || b.disabled) return;
+    L2.sound.wake();
+    var act = b.getAttribute('data-act');
+    if (act === 'level') startLevel(+b.getAttribute('data-n'));
+    else if (act === 'next') startLevel(+b.getAttribute('data-n'), true);
+    else if (act === 'resume') { state = 'play'; loop.paused = false; L2.card.hide(); }
+    else if (act === 'menu') { loop.paused = false; showStart(); }
+    else if (act === 'sound') { L2.sound.on = !L2.sound.on; b.textContent = L2.sound.on ? 'Sound: on' : 'Sound: off'; save(); }
+    else if (act === 'speed') { S.speed = b.getAttribute('data-k'); save(); showStart(); }
+  });
+  $('pauseBtn').addEventListener('click', showPause);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) showPause(); });
+
+  /* ================= start ================= */
+  buildBarn(Math.min(LEVEL_COUNT, S.best + 1));
+  resetHen(); bales = []; kits = []; puffs = []; fox = { t: 2, throwing: 0 }; lives = HARD ? 3 : 5;
+  var loop = L2.loop(update, draw);
+  layout();
+  var lastTouch = Date.now();
+  document.addEventListener('pointerdown', function () { lastTouch = Date.now(); }, true);
+  function playing() { return state === 'play'; }
+  if (HARD) L2.playLog('barn-climb-2', playing, function () { return lastTouch; });
+  else KG.init({ game: 'barn-climb', isPlaying: playing, onBreak: function () { try { showPause(); } catch (e) {} } });
+  hud();
+  showStart();
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  }
+})();
+</script>
+</body>
+</html>
