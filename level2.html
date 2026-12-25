@@ -76,8 +76,12 @@ h1{font-family:var(--font-display);font-weight:700;font-size:clamp(34px,7vw,64px
 #note{text-align:center;margin:0;font-size:17px}
 #grid{grid-template-columns:repeat(2,minmax(0,300px));justify-content:center;grid-auto-rows:minmax(0,300px)}
 @media (orientation:landscape) and (min-width:700px){#grid{grid-template-columns:repeat(4,minmax(0,260px))}}
-#ptime{align-self:center;font-family:var(--font-display);font-weight:600;font-size:18px;color:var(--ink);background:#FFFDF5;border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);padding:8px 18px;text-decoration:none}
-#ptime:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+#tools{align-self:center;display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+#ptime,#refresh{cursor:pointer;font-family:var(--font-display);font-weight:600;font-size:18px;color:var(--ink);background:#FFFDF5;border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);padding:8px 18px;text-decoration:none}
+#ptime:active,#refresh:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+#refresh{display:inline-flex;align-items:center;gap:6px}
+#refresh svg{width:20px;height:20px}
+#refresh:disabled{opacity:.6}
 </style>
 </head>
 <body>
@@ -85,7 +89,10 @@ h1{font-family:var(--font-display);font-weight:700;font-size:clamp(34px,7vw,64px
   <a id="back" href="index.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.5L12 4l8.5 7.5" fill="none" stroke="#231A5C" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 10v9.5h4.5v-5h3v5H18V10" fill="none" stroke="#231A5C" stroke-width="2.6" stroke-linejoin="round"/></svg>Back to all games</a>
   <h1>Level II</h1>
   <p id="note">Bigger games for bigger kids.</p>
-  <a id="ptime" href="playtime.html">Play time log</a>
+  <div id="tools">
+    <a id="ptime" href="playtime.html">Play time log</a>
+    <button id="refresh" type="button" aria-label="Refresh games: get the newest version of every game"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 11-2.1-5" fill="none" stroke="#231A5C" stroke-width="2.8" stroke-linecap="round"/><path d="M17.5 3v4.5H13" fill="none" stroke="#231A5C" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Refresh games</span></button>
+  </div>
   <nav id="grid">
     <a id="g10" class="game" href="coop-defense.html">
       <svg viewBox="0 0 120 120" aria-hidden="true">
@@ -236,6 +243,36 @@ h1{font-family:var(--font-display);font-weight:700;font-size:clamp(34px,7vw,64px
 if('serviceWorker' in navigator){
   window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});
 }
+
+/* Refresh games: throws away the saved offline copies and reloads, so the
+   iPad picks up new games and fixes right away. Saved progress is kept
+   (that lives in a different place). Needs internet, so it checks first. */
+(function(){
+  var btn=document.getElementById('refresh');
+  var label=btn.querySelector('span');
+  btn.addEventListener('click',function(){
+    if(!navigator.onLine){
+      label.textContent='No internet, try later';
+      setTimeout(function(){label.textContent='Refresh games';},2500);
+      return;
+    }
+    btn.disabled=true;label.textContent='Refreshing...';
+    var jobs=[];
+    if('serviceWorker' in navigator){
+      jobs.push(navigator.serviceWorker.getRegistrations().then(function(regs){
+        return Promise.all(regs.map(function(r){return r.unregister();}));
+      }));
+    }
+    if(window.caches){
+      jobs.push(caches.keys().then(function(keys){
+        return Promise.all(keys.map(function(k){return caches.delete(k);}));
+      }));
+    }
+    Promise.all(jobs).catch(function(){}).then(function(){
+      location.replace(location.pathname+'?fresh='+Date.now());
+    });
+  });
+})();
 </script>
 </body>
 </html>
