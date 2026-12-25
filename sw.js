@@ -1,5 +1,5 @@
 /* Offline support. Change VERSION whenever you upload new copies of the games so the iPad picks them up. */
-var VERSION = 'kid-games-v28';
+var VERSION = 'kid-games-v29';
 var FILES = [
   './',
   'index.html',
@@ -29,6 +29,7 @@ var FILES = [
   'pal-patrol.html',
   'pop-sort.html',
   'barn-climb.html',
+  'gumdrop-hop.html',
   'lv2kit.js',
   'westward.html',
   'gridville.html',

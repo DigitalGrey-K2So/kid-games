@@ -37,7 +37,8 @@ body{
 }
 #app{height:100%;display:flex;flex-direction:column;gap:16px;padding:20px 16px 20px;max-width:1100px;margin:0 auto}
 h1{font-family:var(--font-display);font-weight:700;font-size:clamp(34px,7vw,64px);line-height:1;margin:0;text-align:center;text-shadow:4px 4px 0 var(--paper);text-wrap:balance}
-#grid{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);gap:14px}
+/* the grid scrolls once there are more games than fit, so cards never get squeezed */
+#grid{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(150px,1fr);gap:14px;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 4px 12px;overscroll-behavior:contain}
 .game{
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:0;
   text-decoration:none;color:var(--ink);font-family:var(--font-display);font-weight:600;font-size:clamp(20px,3.6vw,32px);
@@ -69,8 +70,9 @@ h1{font-family:var(--font-display);font-weight:700;font-size:clamp(34px,7vw,64px
 #g21{background:#FFC9B8}
 #g22{background:#D9D4FA}
 #g23{background:#F2B8A8}
+#g24{background:#C9B8FF}
 @media (orientation:landscape) and (min-width:700px){
-  #grid{grid-template-columns:repeat(4,1fr)}
+  #grid{grid-template-columns:repeat(4,1fr);grid-auto-rows:minmax(140px,1fr)}
 }
 #lvl2{position:fixed;right:14px;bottom:12px;display:flex;align-items:center;gap:6px;font-family:var(--font-display);font-weight:600;font-size:14px;color:rgba(35,26,92,.55);background:rgba(255,253,245,.5);border:2px solid rgba(35,26,92,.3);border-radius:14px;padding:6px 10px;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none}
 #lvl2 svg{width:22px;height:22px}
@@ -380,6 +382,19 @@ h1{font-family:var(--font-display);font-weight:700;font-size:clamp(34px,7vw,64px
         <circle cx="46" cy="82" r="2.5" fill="#E8243C"/>
       </svg>
       Barn Climb
+    </a>
+    <a id="g24" class="game" href="gumdrop-hop.html">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <rect x="6" y="6" width="108" height="108" rx="12" fill="#2B2350"/>
+        <g stroke="#2A2238" stroke-width="2.5" stroke-linejoin="round">
+          <path d="M50 30h20l4 10H46z" fill="#7EE07A"/><path d="M44 50h30l5 13H40z" fill="#FFE07A"/><path d="M34 76h44l7 20H28z" fill="#FF9ACB"/>
+          <path d="M48 70q-1-22 14-22t14 22q-14 6-28 0z" fill="#FF5FA2"/>
+        </g>
+        <circle cx="57" cy="60" r="2" fill="#2A2238"/><circle cx="67" cy="60" r="2" fill="#2A2238"/>
+        <circle cx="92" cy="24" r="9" fill="#FFF3C4"/>
+        <circle cx="20" cy="20" r="1.6" fill="#fff"/><circle cx="36" cy="14" r="1.6" fill="#fff"/><circle cx="104" cy="50" r="1.6" fill="#fff"/>
+      </svg>
+      Gumdrop Hop
     </a>
   </nav>
   <button id="lvl2" aria-label="Level II. Press and hold to open">
