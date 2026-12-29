@@ -140,6 +140,13 @@ textarea{width:100%;min-height:90px;background:var(--panel2);color:var(--ink);bo
 .toast.on{transform:translateX(-50%) translateY(0)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px;z-index:8}
 .modal .card{max-width:420px;width:100%}
+/* read a sign */
+#signCv{width:100%;height:52vh;border-radius:16px;border:1px solid var(--line);touch-action:none;cursor:crosshair}
+#signTools{display:flex;gap:8px;margin:10px 0 14px}
+#signTools button{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:12px;min-height:44px;font-weight:700;font-size:15px}
+.stext{font-size:30px;font-weight:800;letter-spacing:.06em;text-align:center;margin-bottom:10px;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+.schip{min-height:44px}.schip.unk{border:1px solid var(--bad)}.sgap{width:14px}
+.sguess{border:1px solid var(--amber);min-height:44px;padding:6px 14px}
 .shake{animation:shake .35s}
 @keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
 </style>
@@ -171,6 +178,7 @@ textarea{width:100%;min-height:90px;background:var(--panel2);color:var(--ink);bo
       <button class="big-btn alt" style="font-size:16px;padding:14px" onclick="startLookalike()">Lookalikes</button>
       <button class="big-btn alt" style="font-size:16px;padding:14px" onclick="showChart()">Alphabet chart</button>
     </div>
+    <button class="big-btn alt" style="font-size:16px;padding:14px;margin-top:10px" onclick="showSign()">Read a sign from a photo</button>
   </div>
 
   <h2>Levels</h2>
@@ -210,6 +218,18 @@ textarea{width:100%;min-height:90px;background:var(--panel2);color:var(--ink);bo
   <div class="sess-top"><button class="x" onclick="go('home')" aria-label="Back">←</button><div class="brand">Alphabet chart</div></div>
   <div class="sub" style="margin-bottom:12px">Faded ones you haven't learned yet. Tap any glyph for its memory hint.</div>
   <div id="chartBody"></div>
+</div>
+
+<!-- READ A SIGN (code in sign.js) -->
+<div class="wrap hidden" id="sign">
+  <div class="sess-top" style="margin-bottom:12px"><button class="x" onclick="go('home')" aria-label="Back">←</button><div class="brand">Read a sign<small>Your photo stays on this device</small></div></div>
+  <input type="file" accept="image/*" id="signFile" class="hidden">
+  <canvas id="signCv" class="hidden" aria-label="Your photo. Drag a box around the letters to read them."></canvas>
+  <div id="signTools" class="hidden">
+    <button id="signOutBtn" aria-label="Zoom out">−</button><button id="signIn" aria-label="Zoom in">+</button><button id="signSpace">Space</button><button id="signUndo">Undo</button><button id="signClear">Clear</button>
+  </div>
+  <div id="signOut" style="margin-bottom:16px"></div>
+  <button class="big-btn" id="signPick">Take or choose a photo</button>
 </div>
 
 <script>
@@ -601,7 +621,7 @@ function quitSession(){
 }
 
 /* ================= SCREENS ================= */
-function go(id){['home','session','done','chart'].forEach(x=>$(x).classList.toggle('hidden',x!==id));if(id==='home')renderHome();window.scrollTo(0,0);}
+function go(id){['home','session','done','chart','sign'].forEach(x=>$(x).classList.toggle('hidden',x!==id));if(id==='home')renderHome();window.scrollTo(0,0);}
 function renderHome(){
   dayRec();checkUnlock();save();
   const sk=liveStreak();
@@ -681,5 +701,6 @@ renderHome();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('home').classList.contains('hidden'))renderHome();});
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 </script>
+<script src="sign.js"></script>
 </body>
 </html>
